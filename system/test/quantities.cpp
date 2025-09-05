@@ -2,7 +2,8 @@
 #include "../src/quantity/galactic.h"
 #include "../src/quantity/solar.h"
 
-#include <catch2/catch.hpp>
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
 
 using namespace galaxias;
 using namespace system;
@@ -43,9 +44,9 @@ TEST_CASE("Galactic quantities")
     const Parsec pc{1};
     const LightYear ly{1};
     const KiloLightYear kly{1};
-    CHECK(pc.base().value() == Approx(ly.base().value() * 3.26156));
-    CHECK(kly.base().value() == Approx(ly.base().value() * 1000.));
-    CHECK(ly.base().value() == Approx(AstronomicalUnit{1}.base().value() * 63241.));
+    CHECK(pc.base().value() == Catch::Approx(ly.base().value() * 3.26156));
+    CHECK(kly.base().value() == Catch::Approx(ly.base().value() * 1000.));
+    CHECK(ly.base().value() == Catch::Approx(AstronomicalUnit{1}.base().value() * 63241.));
 }
 
 TEST_CASE("Solar quantities")
