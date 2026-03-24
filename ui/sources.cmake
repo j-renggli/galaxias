@@ -1,0 +1,63 @@
+get_filename_component(library_name ${CMAKE_CURRENT_SOURCE_DIR} NAME)
+set(objects_name ${library_name}_object)
+
+set(library_src
+    include/${library_name}/indexed_vertices.h
+    include/${library_name}/ui.h
+
+    src/ui.cpp
+)
+
+set(lib_buffer_src
+    src/vulkan/buffer/buffer.cpp
+    src/vulkan/buffer/buffer.h
+    src/vulkan/buffer/command.cpp
+    src/vulkan/buffer/command.h
+    src/vulkan/buffer/command_pool.cpp
+    src/vulkan/buffer/command_pool.h
+    src/vulkan/buffer/index.cpp
+    src/vulkan/buffer/index.h
+    src/vulkan/buffer/shader.cpp
+    src/vulkan/buffer/shader.h
+    src/vulkan/buffer/shader_module.cpp
+    src/vulkan/buffer/shader_module.h
+    src/vulkan/buffer/staging.cpp
+    src/vulkan/buffer/staging.h
+    src/vulkan/buffer/vertex.cpp
+    src/vulkan/buffer/vertex.h
+)
+
+set(lib_pipeline_src
+    src/vulkan/pipeline/pipeline.cpp
+    src/vulkan/pipeline/pipeline.h
+)
+
+set(object_library_src
+    ${lib_buffer_src}
+    ${lib_pipeline_src}
+    src/vulkan/queue/fence.cpp
+    src/vulkan/queue/fence.h
+    src/vulkan/queue/queue.cpp
+    src/vulkan/queue/queue.h
+    src/vulkan/queue/semaphore.cpp
+    src/vulkan/queue/semaphore.h
+
+    src/vulkan/render/render_pass.cpp
+    src/vulkan/render/render_pass.h
+    src/vulkan/render/swap_chain.cpp
+    src/vulkan/render/swap_chain.h
+
+    src/vulkan/device.cpp
+    src/vulkan/device.h
+    src/vulkan/utils.h
+
+    src/renderer.cpp
+    src/renderer.h
+    src/ui.h
+)
+
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${object_library_src})
+
+# Trick to show the file sources.cmake in the IDE
+list(APPEND library_src sources.cmake)
+set_source_files_properties(sources.cmake PROPERTIES HEADER_FILE_ONLY TRUE)

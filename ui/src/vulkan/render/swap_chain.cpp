@@ -1,0 +1,250 @@
+#include "swap_chain.h"
+
+#include <algorithm>
+
+#include "../device.h"
+#include "../utils.h"
+#include "render_pass.h"
+
+#include <limits>
+
+namespace galaxias
+{
+
+namespace
+{
+
+VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats)
+{
+    for (const auto& availableFormat : availableFormats)
+    {
+        if (availableFormat.format == VK_FORMAT_B8G8R8A8_SRGB &&
+            availableFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+        {
+            return availableFormat;
+        }
+    }
+
+    return availableFormats[0];
+}
+
+VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes)
+{
+    for (const auto& availablePresentMode : availablePresentModes)
+    {
+        if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+        {
+            return availablePresentMode;
+        }
+    }
+
+    return VK_PRESENT_MODE_FIFO_KHR;
+}
+
+VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR& capabilities, uint32_t width, uint32_t height)
+{
+    if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max())
+    {
+        return capabilities.currentExtent;
+    }
+    else
+    {
+        VkExtent2D actualExtent = {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+
+        actualExtent.width =
+            std::clamp(actualExtent.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
+        actualExtent.height =
+            std::clamp(actualExtent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
+
+        return actualExtent;
+    }
+}
+
+} // namespace
+
+TempSwapChain::TempSwapChain(const Device& device,
+                             VkFormat imageFormat,
+                             const std::function<VkFramebuffer()>& currentFramebuffer,
+                             VkExtent2D extent)
+    : currentFramebuffer_{currentFramebuffer}
+    , extent_{extent}
+{
+    renderPass_ = std::make_unique<RenderPass>(device, imageFormat);
+}
+
+TempSwapChain::~TempSwapChain() = default;
+
+VkFramebuffer TempSwapChain::currentFramebuffer() const { return currentFramebuffer_(); }
+
+VkRenderPass TempSwapChain::renderPass() const { return renderPass_->raw(); }
+
+////////////////////////////////////////////////////////////////
+
+SwapChain::Support SwapChain::query(const IFunctions& fn, VkPhysicalDevice device, VkSurfaceKHR surface)
+{
+    Support support;
+
+    ensure(fn.vkGetPhysicalDeviceSurfaceCapabilities(device, surface, &support.capabilities),
+           "Get surface capabilities");
+
+    uint32_t formatCount;
+    ensure(fn.vkGetPhysicalDeviceSurfaceFormats(device, surface, &formatCount, nullptr),
+           "Get surface formats (nullptr)");
+
+    if (formatCount != 0)
+    {
+        support.formats.resize(formatCount);
+        ensure(fn.vkGetPhysicalDeviceSurfaceFormats(device, surface, &formatCount, support.formats.data()),
+               "Get surface formats");
+    }
+
+    uint32_t presentModeCount;
+    ensure(fn.vkGetPhysicalDeviceSurfacePresentModes(device, surface, &presentModeCount, nullptr),
+           "Get present modes (nullptr)");
+
+    if (presentModeCount != 0)
+    {
+        support.presentModes.resize(presentModeCount);
+        ensure(
+            fn.vkGetPhysicalDeviceSurfacePresentModes(device, surface, &presentModeCount, support.presentModes.data()),
+            "Get present modes");
+    }
+
+    return support;
+}
+
+SwapChain::SwapChain(const Device& device, uint32_t width, uint32_t height)
+    : fn_{device.functions()}
+    , device_{device.device()}
+{
+    Support swapChainSupport = query(device.functions(), device.physical(), device.surface());
+    VkSurfaceFormatKHR surfaceFormat = chooseSwapSurfaceFormat(swapChainSupport.formats);
+    VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes);
+    VkExtent2D extent = chooseSwapExtent(swapChainSupport.capabilities, width, height);
+
+    uint32_t imageCount = swapChainSupport.capabilities.minImageCount + 1;
+    if (swapChainSupport.capabilities.maxImageCount > 0 && imageCount > swapChainSupport.capabilities.maxImageCount)
+    {
+        imageCount = swapChainSupport.capabilities.maxImageCount;
+    }
+
+    VkSwapchainCreateInfoKHR createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    createInfo.surface = device.surface();
+
+    createInfo.minImageCount = imageCount;
+    createInfo.imageFormat = surfaceFormat.format;
+    createInfo.imageColorSpace = surfaceFormat.colorSpace;
+    createInfo.imageExtent = extent;
+    createInfo.imageArrayLayers = 1;
+    createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+
+    uint32_t queueFamilyIndices[] = {device.graphicsFamilyQueue(), device.presentFamilyQueue()};
+
+    if (device.graphicsFamilyQueue() != device.presentFamilyQueue())
+    {
+        createInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
+        createInfo.queueFamilyIndexCount = 2;
+        createInfo.pQueueFamilyIndices = queueFamilyIndices;
+    }
+    else
+    {
+        createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    }
+
+    createInfo.preTransform = swapChainSupport.capabilities.currentTransform;
+    createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    createInfo.presentMode = presentMode;
+    createInfo.clipped = VK_TRUE;
+
+    ensure(fn_.vkCreateSwapchain(device.device(), &createInfo, nullptr, &swapChain_), "Create swap chain");
+
+    ensure(fn_.vkGetSwapchainImages(device_, swapChain_, &imageCount, nullptr), "Get swapchain images (nullptr)");
+    images_.resize(imageCount);
+    ensure(fn_.vkGetSwapchainImages(device_, swapChain_, &imageCount, images_.data()), "Get swapchain images");
+
+    imageFormat_ = surfaceFormat.format;
+    extent_ = extent;
+
+    renderPass_ = std::make_unique<RenderPass>(device, imageFormat_);
+}
+
+SwapChain::~SwapChain()
+{
+    renderPass_ = nullptr;
+    cleanup();
+    fn_.vkDestroySwapchain(device_, swapChain_, nullptr);
+}
+
+void SwapChain::createImageViews()
+{
+    imageViews_.resize(images_.size());
+
+    for (size_t i = 0; i < images_.size(); i++)
+    {
+        VkImageViewCreateInfo createInfo{};
+        createInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        createInfo.image = images_[i];
+        createInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        createInfo.format = imageFormat_;
+        createInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+        createInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+        createInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+        createInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+        createInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        createInfo.subresourceRange.baseMipLevel = 0;
+        createInfo.subresourceRange.levelCount = 1;
+        createInfo.subresourceRange.baseArrayLayer = 0;
+        createInfo.subresourceRange.layerCount = 1;
+
+        if (fn_.vkCreateImageView(device_, &createInfo, nullptr, &imageViews_[i]) != VK_SUCCESS)
+        {
+            throw std::runtime_error("failed to create image views!");
+        }
+    }
+}
+
+void SwapChain::createFramebuffers()
+{
+    framebuffers_.resize(imageViews_.size());
+
+    for (size_t i = 0; i < imageViews_.size(); i++)
+    {
+        VkImageView attachments[] = {imageViews_[i]};
+
+        VkFramebufferCreateInfo framebufferInfo{};
+        framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        framebufferInfo.renderPass = renderPass_->raw();
+        framebufferInfo.attachmentCount = 1;
+        framebufferInfo.pAttachments = attachments;
+        framebufferInfo.width = extent_.width;
+        framebufferInfo.height = extent_.height;
+        framebufferInfo.layers = 1;
+
+        if (fn_.vkCreateFramebuffer(device_, &framebufferInfo, nullptr, &framebuffers_[i]) != VK_SUCCESS)
+        {
+            throw std::runtime_error("failed to create framebuffer!");
+        }
+    }
+}
+
+void SwapChain::setImageIndex(uint32_t imageIndex) { imageIndex_ = imageIndex; }
+
+VkFramebuffer SwapChain::currentFramebuffer() const { return framebuffers_[imageIndex_]; }
+
+VkRenderPass SwapChain::renderPass() const { return renderPass_->raw(); }
+
+void SwapChain::cleanup()
+{
+    for (auto framebuffer : framebuffers_)
+    {
+        fn_.vkDestroyFramebuffer(device_, framebuffer, nullptr);
+    }
+
+    for (auto imageView : imageViews_)
+    {
+        fn_.vkDestroyImageView(device_, imageView, nullptr);
+    }
+}
+
+} // namespace galaxias
