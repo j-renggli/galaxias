@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 
-project(orbitographie)
+project(galaxias)
 
 set(CMAKE_VERBOSE_MAKEFILE ON)
 
@@ -32,9 +32,9 @@ set(library_src
 
 set_source_files_properties(.clang-format PROPERTIES HEADER_FILE_ONLY TRUE)
 
-add_executable(orbitographie ${library_src})
+add_executable(galaxias ${library_src})
 
-target_link_libraries(orbitographie
+target_link_libraries(galaxias
     math
     orbit
     system
