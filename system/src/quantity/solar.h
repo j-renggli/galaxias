@@ -35,6 +35,11 @@ public:
         : DerivedQuantity(x, factor, math::Range<double>::positive())
     {
     }
+
+    SolarMass(const Base::Base& base)
+        : DerivedQuantity(base.value() / factor, factor, math::Range<double>::positive())
+    {
+    }
 };
 
 class SolarLuminosity : public qty::DerivedQuantity<qty::BoundedWatt>

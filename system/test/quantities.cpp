@@ -54,6 +54,14 @@ TEST_CASE("Solar quantities")
     checkPositiveDerivedUnit<SolarMass, math::quantity::Kilogram>("SolarMass", 1.9885e30);
     checkPositiveDerivedUnit<SolarRadius, math::quantity::Metre>("SolarRadius", 696342000.0);
     checkPositiveDerivedUnit<SolarLuminosity, math::quantity::Watt>("SolarLuminosity", 3.828e26);
+
+    const SolarMass sun(1.);
+    CHECK(sun.value() == 1.);
+    CHECK(sun.base().value() == 1.9885e30);
+    const SolarMass copy(sun);
+    CHECK(copy.value() == sun.value());
+    const SolarMass redone(sun.base());
+    CHECK(redone.value() == sun.value());
 }
 
 TEST_CASE("Earth quantities")

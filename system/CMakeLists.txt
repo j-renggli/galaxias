@@ -24,6 +24,7 @@ target_include_directories(${library_name} PUBLIC
 target_link_libraries(${library_name}
 PUBLIC
     math
+    orbit
 PRIVATE
 )
 

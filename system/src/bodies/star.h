@@ -12,7 +12,7 @@ namespace galaxias
 namespace system
 {
 
-class Star : public IBody
+class Star : public Body
 {
 public:
     enum class Classification

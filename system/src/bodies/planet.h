@@ -10,7 +10,7 @@ namespace galaxias
 namespace system
 {
 
-class Planet : public IBody
+class Planet : public Body
 {
 public:
     Planet(math::rng::Random&& dice);

@@ -1,12 +1,12 @@
 #include <system/system.h>
 
+#include "bodies/planet.h"
 #include "bodies/star.h"
-#include "quantity/galactic.h"
 #include <math/bounded_quantity.h>
 #include <math/rng/fixed_proba.h>
+#include <math/rng/poisson.h>
 #include <math/rng/prng.h>
 
-#include <cassert>
 
 namespace galaxias
 {
@@ -38,6 +38,14 @@ std::string generateName(Rng&& dice)
     return name;
 }
 
+template <class T>
+void shuffle(T& container, Rng dice)
+{
+    std::ranges::shuffle(container, dice.generator());
+}
+
+bool isStar(const SolarMass& mass) { return mass.value() > 0.075; }
+
 } // namespace
 
 class System : public ISystem
@@ -63,26 +71,55 @@ System::System(SystemIdentifier&& identifier)
 
 void System::initialise()
 {
-    // Determine number of stars
     Rng systemDice(identifier_.dice());
-    const size_t starsCount =
-        1 + systemDice.realisation(math::rng::FixThenHalve<float>({0.321, 0.479, 0.114, 0.044, 0.022, 0.010}),
-                                   math::rng::FixThenHalve<float>());
 
-    // Determine stars characteristics
-    std::vector<std::shared_ptr<IBody>> bodies;
-    for (size_t i = 0; i < starsCount; ++i)
+    // All bodies in the system, in no particular order
+    std::vector<std::shared_ptr<Body>> bodies;
+
+    // Add stars with their basic characteristics
     {
-        bodies.emplace_back(std::make_shared<Star>(Rng{systemDice}));
+        Rng starDice{systemDice};
+        const size_t starsCount =
+            1 + starDice.realisation(math::rng::FixThenHalve<float>({0.321, 0.479, 0.114, 0.044, 0.022, 0.010}),
+                                     math::rng::FixThenHalve<float>());
+        for (size_t i = 0; i < starsCount; ++i)
+        {
+            bodies.push_back(std::make_shared<Star>(Rng{systemDice}));
+        }
     }
 
-    // Reorder stars randomly, yielding a hierarchy for the system (A > B => B orbits A, A < B => B is new attractor)
+    // Add planets with their basic characteristics
+    {
+        Rng planetDice{systemDice};
+        const size_t planetCount = 1 + planetDice.realisation(math::rng::PoissonDistribution<float>(8.f),
+                                                              math::rng::PoissonDistribution<float>());
+        for (size_t i = 0; i < planetCount; ++i)
+        {
+            bodies.push_back(std::make_shared<Planet>(Rng{planetDice}));
+        }
+    }
 
-    // Determine planets characteristics
+    // Reorder bodies randomly, yielding a hierarchy for the system (A > B => B
+    // orbits A, A < B => B is new attractor)
+    shuffle(bodies, systemDice);
+    auto attractor = std::find_if(
+        bodies.begin(), bodies.end(), [](const std::shared_ptr<Body>& body) { return isStar(body->mass()); });
+    for (auto next = bodies.begin(); next != bodies.end(); ++next)
+    {
+        if (next == attractor)
+        {
+            continue;
+        }
 
-    // Add planets
+        if ((*next)->mass() > (*attractor)->mass() && isStar((*next)->mass()))
+        {
+            // Swap the attractor and the current star under consideration
+            std::swap(*attractor, *next);
+        }
 
-    // Create hierarchy by grouping by weight of stars only (in-order) ??? Log distance ? Mind the SOI ?
+        (*attractor)->addChild(*next);
+        *next = nullptr;
+    }
 }
 
 std::unique_ptr<ISystem> ISystem::create(SystemIdentifier&& identifier)
