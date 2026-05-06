@@ -35,6 +35,8 @@ set_source_files_properties(.clang-format PROPERTIES HEADER_FILE_ONLY TRUE)
 
 add_executable(galaxias ${library_src})
 
+set_property(TARGET galaxias PROPERTY COMPILE_WARNING_AS_ERROR ON)
+
 target_link_libraries(galaxias
     math
     orbit
