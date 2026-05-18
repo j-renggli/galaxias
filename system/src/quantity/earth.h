@@ -10,33 +10,34 @@ namespace system
 
 namespace qty = math::quantity;
 namespace ratio = math::unit::ratio;
+namespace pos = qty::positive;
 
-class EarthRadius : public qty::DerivedQuantity<qty::BoundedMetre>
+class EarthRadius : public qty::DerivedQuantity<pos::Metre>
 {
 public:
     static constexpr double factor{6.3781e6};
     EarthRadius(double x)
-        : DerivedQuantity(x, factor, math::Range<double>::positive())
+        : DerivedQuantity(x, factor)
     {
     }
 };
 
-class EarthMass : public qty::DerivedQuantity<qty::BoundedKilogram>
+class EarthMass : public qty::DerivedQuantity<pos::Kilogram>
 {
 public:
     static constexpr double factor{5.9722e24};
     EarthMass(double x)
-        : DerivedQuantity(x, factor, math::Range<double>::positive())
+        : DerivedQuantity(x, factor)
     {
     }
 };
 
-class AstronomicalUnit : public qty::DerivedQuantity<qty::BoundedMetre>
+class AstronomicalUnit : public qty::DerivedQuantity<pos::Metre>
 {
 public:
     static constexpr double factor{1.495978707e11};
     AstronomicalUnit(double x)
-        : DerivedQuantity(x, factor, math::Range<double>::positive())
+        : DerivedQuantity(x, factor)
     {
     }
 };

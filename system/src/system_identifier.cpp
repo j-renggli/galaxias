@@ -16,7 +16,6 @@ namespace
 
 constexpr math::Range<double> range01 = math::Range<double>::zeroOne();
 constexpr math::Range<double> rangePM1{-1., 1.};
-constexpr auto rangeRadian{math::Range<double>::radians()};
 
 constexpr uint64_t identifierShift{18};
 constexpr uint32_t identifierMask = 0x3FFFF;
@@ -40,13 +39,13 @@ orbit::coordinates::GalactoCentric makeCoordinates(math::rng::Random& dice, uint
     math::rng::Random coordsDice{dice, coordsMask};
 
     // Real angle is between phi and phi + 1, then converted to radians
-    const auto angle = qty::BoundedRadian::fromModulo(
-        rangeRadian.high() * (static_cast<double>(rawAngle) + coordsDice.uniform(range01)) / identifierMax,
-        rangeRadian);
+    const auto angle =
+        qty::angle::FullRadian(qty::angle::FullRadian::limitMax *
+                               (static_cast<double>(rawAngle) + coordsDice.uniform(range01)) / identifierMax);
     // We simulate a spiral galaxy with bulge, which is close to a guassian shape with most stars close to center
     const double dist = 1.000005 - (static_cast<double>(rawRadius) + coordsDice.uniform(range01)) / identifierMax;
     // -> Radius of the galaxy is comprised in range [4e-5, 140] kly
-    const KiloLightYear galactic_radius{40. * std::sqrt(std::max(1e-12, -std::log(dist)))};
+    const positive::KiloLightYear galactic_radius{40. * std::sqrt(std::max(1e-12, -std::log(dist)))};
     // -> Height depends on distance with diameter ~ 100x thickness: [-1, 1] kly at center, [-0.1, 0.1] kly far away
     const KiloLightYear galactic_height{coordsDice.uniform(rangePM1) * (0.9 * std::pow(std::min(1., dist), 3.) + 0.1)};
 

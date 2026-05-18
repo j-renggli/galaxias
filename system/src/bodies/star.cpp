@@ -35,7 +35,7 @@ double generateTemperature(const SolarMass& mass, Rng& dice)
     return (6800 + x) * std::pow(mass.value(), 0.62) - 850.;
 }
 
-double generateLuminosity(const SolarRadius& radius, const qty::BoundedKelvin& temperature, Rng& dice)
+double generateLuminosity(const SolarRadius& radius, const pos::Kelvin& temperature, Rng& dice)
 {
     // Luminosity is correlated to radius and temperature with simplified formula R^2 * (T/Tsun)^4
     // See also https://en.wikipedia.org/wiki/Absolute_magnitude#Bolometric_magnitude
@@ -49,7 +49,7 @@ double generateLuminosity(const SolarRadius& radius, const qty::BoundedKelvin& t
 Star::Star(Rng&& dice)
     : mass_{generateMass(dice)}
     , radius_{generateRadius(mass_, dice)}
-    , temperature_{generateTemperature(mass_, dice), math::Range<double>::positive()}
+    , temperature_{generateTemperature(mass_, dice)}
     , luminosity_{generateLuminosity(radius_, temperature_, dice)}
 {
 }

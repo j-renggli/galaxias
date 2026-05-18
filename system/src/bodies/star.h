@@ -60,7 +60,7 @@ private:
     const SolarRadius radius_;
 
     /// Effective temperature (black body)
-    const qty::BoundedKelvin temperature_;
+    const pos::Kelvin temperature_;
 
     /// Luminosity (for absolute -> apparent magnitude)
     const SolarLuminosity luminosity_;
