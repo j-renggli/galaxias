@@ -38,7 +38,8 @@ double generateRadius(const EarthMass& mass, Rng& dice)
 } // namespace
 
 Planet::Planet(Rng&& dice)
-    : mass_{generateMass(dice)}
+    : Body{dice.uniform()}
+    , mass_{generateMass(dice)}
     , radius_{generateRadius(mass_, dice)}
 {
     // /// Generate a star-specific parameter -> For what?

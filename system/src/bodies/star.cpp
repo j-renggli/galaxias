@@ -47,7 +47,8 @@ double generateLuminosity(const SolarRadius& radius, const pos::Kelvin& temperat
 } // namespace
 
 Star::Star(Rng&& dice)
-    : mass_{generateMass(dice)}
+    : Body{dice.uniform()}
+    , mass_{generateMass(dice)}
     , radius_{generateRadius(mass_, dice)}
     , temperature_{generateTemperature(mass_, dice)}
     , luminosity_{generateLuminosity(radius_, temperature_, dice)}

@@ -1,9 +1,9 @@
 #pragma once
 
 #include <math/rng/prng.h>
-#include <system/body.h>
 
 #include "../quantity/earth.h"
+#include "body.h"
 
 namespace galaxias
 {

@@ -6,6 +6,7 @@
 
 #include "../quantity/galactic.h"
 #include "../quantity/solar.h"
+#include "body.h"
 
 namespace galaxias
 {

@@ -11,6 +11,8 @@ set(object_library_src
     src/system.cpp
     src/system_identifier.cpp
 
+    src/bodies/body.cpp
+    src/bodies/body.h
     src/bodies/planet.cpp
     src/bodies/planet.h
     src/bodies/star.cpp
