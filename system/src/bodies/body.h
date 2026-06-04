@@ -35,12 +35,12 @@ public:
 
     uint64_t uid() const { return uid_; }
 
-    std::unique_ptr<orbit::CenterOfMass> centerOfMass() const;
+    std::shared_ptr<orbit::CenterOfMass> centerOfMass() const { return com_; }
 
 private:
     uint64_t uid_;
 
-    std::unique_ptr<orbit::CenterOfMass> com_;
+    std::shared_ptr<orbit::CenterOfMass> com_;
 
     std::weak_ptr<Body> parent_;
     std::vector<std::shared_ptr<Body>> children_;

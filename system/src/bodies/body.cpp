@@ -56,7 +56,7 @@ void Body::setOrbitalElements(const math::quantity::Metre& lu, const qty::Second
     {
         // parentCom = parent->
     }
-    com_ = std::make_unique<orbit::CenterOfMass>(bodyMu, t0, oe, parentCom);
+    com_ = std::make_shared<orbit::CenterOfMass>(bodyMu, t0, oe, parentCom);
 }
 
 } // namespace system
