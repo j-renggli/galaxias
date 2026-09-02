@@ -2,7 +2,8 @@
 
 #include <QVulkanWindowRenderer>
 
-namespace galaxias {
+namespace galaxias
+{
 
 class CommandBuffer;
 class Device;
@@ -12,81 +13,80 @@ class ISwapChain;
 class Pipeline;
 class VertexBuffer;
 
-class Renderer : public QVulkanWindowRenderer {
+class Renderer : public QVulkanWindowRenderer
+{
 public:
-  Renderer(QVulkanWindow *window);
-  ~Renderer();
+    Renderer(QVulkanWindow* window);
+    ~Renderer();
 
-  void initResources() override;
-  void initSwapChainResources() override;
-  void releaseSwapChainResources() override;
-  void releaseResources() override;
+    void initResources() override;
+    void initSwapChainResources() override;
+    void releaseSwapChainResources() override;
+    void releaseResources() override;
 
-  void startNextFrame() override;
+    void startNextFrame() override;
 
-  void createIndexedVertexBuffer(const IIndexedVertices &indexedVertices);
+    void createIndexedVertexBuffer(const IIndexedVertices& indexedVertices);
 
-  void cleanup();
-
-private:
-  struct BufferInfo {
-    BufferInfo(VkDeviceSize vertexSize, VkDeviceSize uniformSize,
-               VkDeviceSize alignmentSize);
-
-    VkMemoryRequirements memReq;
-    VkDeviceSize vertexAllocSize;
-    VkDeviceSize uniformAllocSize;
-  };
-
-  //    void createBuffer(BufferInfo& info);
-  void setupDescriptor();
-  // void createPipelineCache();
-  // void createPipelineLayout();
-
-  VkCommandBuffer beginRenderPass();
-  void setViewport(const VkCommandBuffer &cmdBuf);
-  //    void endRenderPass(const VkCommandBuffer& cmdBuf);
+    void cleanup();
 
 private:
-  QVulkanWindow *window_;
-  VkDevice device_;
-  QVulkanDeviceFunctions *deviceFn_;
-  std::unique_ptr<ISwapChain> swapChain_;
+    struct BufferInfo
+    {
+        BufferInfo(VkDeviceSize vertexSize, VkDeviceSize uniformSize, VkDeviceSize alignmentSize);
 
-  std::unique_ptr<Device> physical_;
-  std::unique_ptr<CommandBuffer> commandBuffer_;
-  std::vector<
-      std::pair<std::shared_ptr<VertexBuffer>, std::shared_ptr<IndexBuffer>>>
-      indexedVertexBuffers_;
+        VkMemoryRequirements memReq;
+        VkDeviceSize vertexAllocSize;
+        VkDeviceSize uniformAllocSize;
+    };
 
-  VkDeviceMemory deviceMemory_;
-  VkBuffer buffer_;
+    //    void createBuffer(BufferInfo& info);
+    void setupDescriptor();
+    // void createPipelineCache();
+    // void createPipelineLayout();
 
-  VkDescriptorBufferInfo
-      uniformBufferInfo_[QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT];
-  VkDescriptorPool descriptorPool_;
-  VkDescriptorSetLayout descriptorSetLayout_;
-  VkDescriptorSet descriptorSet_[QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT];
+    VkCommandBuffer beginRenderPass();
+    void setViewport(const VkCommandBuffer& cmdBuf);
+    //    void endRenderPass(const VkCommandBuffer& cmdBuf);
 
-  std::unique_ptr<Pipeline> graphicsPipeline_;
+private:
+    QVulkanWindow* window_;
+    VkDevice device_;
+    QVulkanDeviceFunctions* deviceFn_;
+    std::unique_ptr<ISwapChain> swapChain_;
 
-  //    float m_green = 0.f;
-  float m_rotation = 0.2f;
+    std::unique_ptr<Device> physical_;
+    std::unique_ptr<CommandBuffer> commandBuffer_;
+    std::vector<std::pair<std::shared_ptr<VertexBuffer>, std::shared_ptr<IndexBuffer>>> indexedVertexBuffers_;
 
-  QMatrix4x4 projectionMatrix_;
+    VkDeviceMemory deviceMemory_;
+    VkBuffer buffer_;
+
+    VkDescriptorBufferInfo uniformBufferInfo_[QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT];
+    VkDescriptorPool descriptorPool_;
+    VkDescriptorSetLayout descriptorSetLayout_;
+    VkDescriptorSet descriptorSet_[QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT];
+
+    std::unique_ptr<Pipeline> graphicsPipeline_;
+
+    //    float m_green = 0.f;
+    float m_rotation = 0.2f;
+
+    QMatrix4x4 projectionMatrix_;
 };
 
-class VulkanWindow : public QVulkanWindow {
+class VulkanWindow : public QVulkanWindow
+{
 public:
-  //    ~VulkanWindow();
-  QVulkanWindowRenderer *createRenderer() override;
+    //    ~VulkanWindow();
+    QVulkanWindowRenderer* createRenderer() override;
 
-  void closeEvent(QCloseEvent *) override;
+    void closeEvent(QCloseEvent*) override;
 
-  void addObject();
+    void addObject(const IIndexedVertices& indexedVertices);
 
 private:
-  Renderer *renderer_;
+    Renderer* renderer_;
 };
 
 } // namespace galaxias

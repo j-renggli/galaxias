@@ -115,7 +115,6 @@ Device::Device(VkPhysicalDevice physical,
 }
 
 Device::~Device() {
-    int a = 0;
 }
 
 uint32_t Device::graphicsFamilyQueue() const { return physical_->graphicsFamily(); }

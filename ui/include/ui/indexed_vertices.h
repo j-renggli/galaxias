@@ -43,6 +43,12 @@ private:
     Bytes bytes_;
 };
 
+struct Vertex
+{
+    std::array<float, 3> pos;
+    std::array<float, 3> col;
+};
+
 class IIndexedVertices
 {
 public:
@@ -58,9 +64,9 @@ template <class T>
 class WrappedIndexedVertices : public IIndexedVertices
 {
 public:
-    WrappedIndexedVertices(const T& vertices, const std::vector<uint16_t>& indices)
-        : vertices_{vertices}
-        , indices_{indices}
+    WrappedIndexedVertices(T&& vertices, std::vector<uint16_t>&& indices)
+        : vertices_{std::move(vertices)}
+        , indices_{std::move(indices)}
     {
     }
 
@@ -77,8 +83,8 @@ public:
     std::vector<Variable> shaderVariables() override { return {}; }
 
 protected:
-    const T& vertices_;
-    const std::vector<uint16_t>& indices_; // TODO: may be uint32_t too
+    const T vertices_;
+    const std::vector<uint16_t> indices_; // TODO: may be uint32_t too
 };
 
 } // namespace galaxias

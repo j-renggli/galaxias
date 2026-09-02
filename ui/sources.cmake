@@ -1,13 +1,21 @@
 get_filename_component(library_name ${CMAKE_CURRENT_SOURCE_DIR} NAME)
 set(objects_name ${library_name}_object)
+set(vulkan_name ${library_name}_vulkan)
 
 set(library_src
     include/${library_name}/indexed_vertices.h
+    include/${library_name}/moveable.h
     include/${library_name}/ui.h
 
     src/ui.cpp
 )
 
+# UI
+set(object_library_src
+    src/ui/moveable.cpp
+)
+
+# Vulkan
 set(lib_buffer_src
     src/vulkan/buffer/buffer.cpp
     src/vulkan/buffer/buffer.h
@@ -32,7 +40,7 @@ set(lib_pipeline_src
     src/vulkan/pipeline/pipeline.h
 )
 
-set(object_library_src
+set(vulkan_library_src
     ${lib_buffer_src}
     ${lib_pipeline_src}
     src/vulkan/queue/fence.cpp
@@ -56,7 +64,7 @@ set(object_library_src
     src/ui.h
 )
 
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${object_library_src})
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${object_library_src} ${vulkan_library_src})
 
 # Trick to show the file sources.cmake in the IDE
 list(APPEND library_src sources.cmake)

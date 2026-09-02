@@ -5,6 +5,8 @@
 namespace galaxias
 {
 
+class IMoveable;
+
 class IUI
 {
 public:
@@ -12,7 +14,7 @@ public:
 
     static std::unique_ptr<IUI> create(int argc, char* argv[]);
 
-    virtual void addObject() = 0;
+    virtual void addObject(std::unique_ptr<IMoveable>&& moveable) = 0;
 
     virtual int run() = 0;
 };

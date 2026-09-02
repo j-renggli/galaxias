@@ -2,14 +2,16 @@
 
 #include "renderer.h"
 #include "ui.h"
+#include <ui/indexed_vertices.h>
+#include <ui/moveable.h>
 
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QtWidgets/QWidget>
 
+#include <chrono>
 #include <iostream>
 #include <thread>
-#include <chrono>
 
 namespace galaxias
 {
@@ -24,15 +26,16 @@ UI::UI(int argc, char* argv[])
 
 UI::~UI() = default;
 
-void UI::addObject()
+void UI::addObject(std::unique_ptr<IMoveable>&& moveable)
 {
-    std::cout << "Add object" << std::endl;
+    std::cout << "Add object " << moveable_.size() << std::endl;
+    moveable_.push_back(std::move(moveable));
     std::this_thread::sleep_for(std::chrono::milliseconds(2500));
     if (window_)
     {
-        window_->addObject();
+        window_->addObject(*moveable_.back()->geometry());
     }
-    std::cout << "Added object" << std::endl;
+    std::cout << "Added object " << moveable_.size() << std::endl;
 }
 
 int UI::run()

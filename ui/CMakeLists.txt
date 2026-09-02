@@ -1,7 +1,13 @@
 include(sources.cmake REQUIRED)
 
 add_library(${objects_name} OBJECT ${object_library_src})
-add_library(${library_name} SHARED ${library_src} $<TARGET_OBJECTS:${objects_name}>)
+add_library(${vulkan_name} OBJECT ${vulkan_library_src})
+add_library(${library_name}
+SHARED
+    ${library_src}
+    $<TARGET_OBJECTS:${objects_name}>
+    $<TARGET_OBJECTS:${vulkan_name}>
+)
 
 source_group("res" REGULAR_EXPRESSION ".*")
 source_group("src" REGULAR_EXPRESSION ".*\\.(cpp|h|inl)")
@@ -16,6 +22,11 @@ PUBLIC
 #    $<TARGET_PROPERTY:math,INTERFACE_INCLUDE_DIRECTORIES>
 )
 
+target_include_directories(${vulkan_name}
+PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/${library_name}/include>
+)
+
 target_include_directories(${library_name} PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/${library_name}/include>
     $<INSTALL_INTERFACE:include>
@@ -23,9 +34,6 @@ target_include_directories(${library_name} PUBLIC
 
 find_package(Qt6 REQUIRED COMPONENTS Gui Widgets)
 
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-set(CMAKE_AUTOUIC ON)
 
 target_link_libraries(${library_name}
 PUBLIC
@@ -37,10 +45,15 @@ PUBLIC
 PRIVATE
 )
 #target_link_libraries(mytarget PRIVATE Qt6::Gui)
+
 target_link_libraries(${objects_name}
 PUBLIC
     core
-    math
+)
+
+target_link_libraries(${vulkan_name}
+PUBLIC
+    core
     orbit
     Qt6::Core
     Qt6::Gui
