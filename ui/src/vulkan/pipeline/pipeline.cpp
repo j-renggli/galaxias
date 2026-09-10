@@ -19,7 +19,8 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
                                    const Shader& shader,
                                    const ISwapChain& swapChain,
                                    const VkVertexInputBindingDescription& bindingDescription,
-                                   const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions)
+                                   const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions,
+                                   const VkDescriptorSetLayout& descriptorSetLayout)
     : Pipeline{device}
 {
     const auto& fn = device_.functions();
@@ -28,7 +29,11 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
     // Layout
     VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
     pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    pipelineLayoutInfo.setLayoutCount = 0;
+    if (descriptorSetLayout)
+    {
+        pipelineLayoutInfo.setLayoutCount = 1;
+        pipelineLayoutInfo.pSetLayouts = &descriptorSetLayout;
+    }
     pipelineLayoutInfo.pushConstantRangeCount = 0;
 
     if (fn.vkCreatePipelineLayout(logical, &pipelineLayoutInfo, nullptr, &layout_) != VK_SUCCESS)

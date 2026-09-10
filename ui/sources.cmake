@@ -31,6 +31,8 @@ set(lib_buffer_src
     src/vulkan/buffer/shader_module.h
     src/vulkan/buffer/staging.cpp
     src/vulkan/buffer/staging.h
+    src/vulkan/buffer/uniform.cpp
+    src/vulkan/buffer/uniform.h
     src/vulkan/buffer/vertex.cpp
     src/vulkan/buffer/vertex.h
 )

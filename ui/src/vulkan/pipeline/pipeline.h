@@ -37,10 +37,10 @@ public:
                      const Shader& shader,
                      const ISwapChain& swapChain,
                      const VkVertexInputBindingDescription& bindingDescription,
-                     const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions);
+                     const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions,
+                     const VkDescriptorSetLayout& descriptorSetLayout = nullptr);
     ~GraphicsPipeline();
 
-private:
     VkPipelineLayout layout_;
     //    std::unique_ptr<PipelineLayout> layout_;
     //    const IFunctions& fn_;
