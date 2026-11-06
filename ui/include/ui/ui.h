@@ -17,6 +17,9 @@ public:
     virtual void addObject(std::unique_ptr<IMoveable>&& moveable) = 0;
 
     virtual int run() = 0;
+
+    virtual bool waitUntilRunning() = 0;
+    virtual void requestStop() = 0;
 };
 
 } // namespace galaxias

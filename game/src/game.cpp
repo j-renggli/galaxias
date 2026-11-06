@@ -20,13 +20,21 @@ struct Game::Impl
 
 void Game::Impl::Run()
 {
-    // Wait for initialisation; TODO: signal !
-    std::this_thread::sleep_for(std::chrono::milliseconds(800));
-    std::cout << "I'm on my own" << std::endl;
+    auto before = std::chrono::steady_clock::now();
+    if (!ui_->waitUntilRunning())
+    {
+        std::cerr << "Game was stopped before running" << std::endl;
+        return;
+    }
+    auto after = std::chrono::steady_clock::now();
+    std::cout << "Ready to run after " << ((after - before).count() / 1e6) << "ms" << std::endl;
 
     const auto com = system_->attractor();
 
     ui_->addObject(std::make_unique<SimpleBody>(com));
+    // // AUTO-CLOSE
+    // std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+    // ui_->requestStop();
 }
 
 Game::Game()

@@ -19,6 +19,9 @@ public:
 
     int run() override;
 
+    bool waitUntilRunning() override;
+    void requestStop() override;
+
 private:
     int argc_;
     char** argv_;
@@ -26,6 +29,8 @@ private:
     std::unique_ptr<VulkanWindow> window_;
 
     std::vector<std::unique_ptr<IMoveable>> moveable_;
+
+    std::mutex startMutex_;
 };
 
 } // namespace galaxias

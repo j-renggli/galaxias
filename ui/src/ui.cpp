@@ -34,8 +34,30 @@ void UI::addObject(std::unique_ptr<IMoveable>&& moveable)
     {
         window_->addObject(*moveable_.back()->geometry());
     }
+    else
+    {
+        std::cout << "Failed due to no window !" << std::endl;
+    }
     std::cout << "Added object " << moveable_.size() << std::endl;
 }
+
+bool UI::waitUntilRunning()
+{
+    for (size_t i = 0; i < 1000; ++i) // Abandon after 10s
+    {
+        {
+            std::unique_lock lock{startMutex_};
+            if (window_ && window_->waitUntilRunning())
+            {
+                return true;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds{10});
+    }
+    return false;
+}
+
+void UI::requestStop() { window_->close(); }
 
 int UI::run()
 {
@@ -57,7 +79,11 @@ int UI::run()
     }
 
     //    VulkanWindow w;
-    window_ = std::make_unique<VulkanWindow>();
+    {
+        std::unique_lock lock{startMutex_};
+        window_ = std::make_unique<VulkanWindow>();
+    }
+    std::cout << "Window created" << std::endl;
     window_->setVulkanInstance(&inst);
     //    auto devices = w.availablePhysicalDevices();
     //    for (const auto& dev : devices)

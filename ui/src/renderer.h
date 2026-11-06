@@ -2,6 +2,8 @@
 
 #include <QVulkanWindowRenderer>
 
+#include <condition_variable>
+
 namespace galaxias
 {
 
@@ -31,6 +33,9 @@ public:
     void createIndexedVertexBuffer(const IIndexedVertices& indexedVertices);
 
     void cleanup();
+
+    bool waitUntilRunning();
+    void requestStop();
 
 private:
     struct BufferInfo
@@ -75,6 +80,16 @@ private:
     float m_rotation = 0.2f;
 
     QMatrix4x4 projectionMatrix_;
+
+    enum class State
+    {
+        Running,
+        StopRequested,
+        Stopped,
+    };
+    State currentState_{State::Stopped};
+    std::mutex stateMutex_;
+    std::condition_variable stateCV_;
 };
 
 class VulkanWindow : public QVulkanWindow
@@ -86,6 +101,8 @@ public:
     void closeEvent(QCloseEvent*) override;
 
     void addObject(const IIndexedVertices& indexedVertices);
+
+    bool waitUntilRunning();
 
 private:
     Renderer* renderer_;

@@ -60,13 +60,22 @@ QVulkanWindowRenderer* VulkanWindow::createRenderer()
 
 void VulkanWindow::addObject(const IIndexedVertices& indexedVertices)
 {
-    const auto v = indexedVertices.vertices();
-    const auto i = indexedVertices.indices();
     renderer_->createIndexedVertexBuffer(indexedVertices);
+}
+
+bool VulkanWindow::waitUntilRunning()
+{
+    if (!renderer_)
+    {
+        return false;
+    }
+    return renderer_->waitUntilRunning();
 }
 
 void VulkanWindow::closeEvent(QCloseEvent* event)
 {
+    std::cout << "Close requested" << std::endl;
+    renderer_->requestStop();
     std::cout << "Closing" << std::endl;
     renderer_->cleanup();
     QVulkanWindow::closeEvent(event);
@@ -106,6 +115,30 @@ Renderer::Renderer(QVulkanWindow* window)
 
 Renderer::~Renderer() // = default;
 {
+}
+
+bool Renderer::waitUntilRunning()
+{
+    std::unique_lock lock{stateMutex_};
+    if (currentState_ == State::StopRequested)
+    {
+        return false;
+    }
+
+    stateCV_.wait(lock, [this]() { return currentState_ == State::Running; });
+    return true;
+}
+
+void Renderer::requestStop()
+{
+    std::unique_lock lock{stateMutex_};
+    if (currentState_ == State::Stopped)
+    {
+        return;
+    }
+
+    currentState_ = State::StopRequested;
+    // stateCV_.wait(lock, [this]() { return currentState_ == State::Stopped; });
 }
 
 void Renderer::cleanup()
@@ -362,12 +395,25 @@ void Renderer::initSwapChainResources()
         VkExtent2D{(uint32_t)window_->swapChainImageSize().width(), (uint32_t)window_->swapChainImageSize().height()}
         //        ;}
     );
+
+    std::unique_lock lock{stateMutex_};
+    if (currentState_ != State::StopRequested)
+    {
+        currentState_ = State::Running;
+    }
+    stateCV_.notify_all();
 }
 
-void Renderer::releaseSwapChainResources() { swapChain_ = nullptr; }
+void Renderer::releaseSwapChainResources()
+{
+    std::cout << "releaseSwapChainResources" << std::endl;
+    swapChain_ = nullptr;
+    window_->frameReady();
+}
 
 void Renderer::releaseResources()
 {
+    std::cout << "releaseResources" << std::endl;
     indexedVertexBuffers_.clear();
     uniforms_.clear();
 
@@ -446,11 +492,28 @@ void Renderer::startNextFrame()
         }
 
         window_->frameReady();
-        window_->requestUpdate();
     }
     catch (const std::runtime_error& exc)
     {
         std::cerr << "Exception caught during frame rendering: " << exc.what() << std::endl;
+    }
+
+    switch (currentState_)
+    {
+    case State::Running:
+        window_->requestUpdate();
+        break;
+    case State::StopRequested:
+    {
+        std::cout << "Done rendering" << std::endl;
+        std::unique_lock lock{stateMutex_};
+        currentState_ = State::Stopped;
+        stateCV_.notify_all();
+        std::cout << "Stopped" << std::endl;
+        break;
+    }
+    case State::Stopped:
+        break;
     }
 }
 
