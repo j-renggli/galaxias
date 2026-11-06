@@ -355,10 +355,9 @@ void Renderer::createIndexedVertexBuffer(const IIndexedVertices& indexedVertices
     }
 
     Shader shader{*physical_};
-    shader.addShader(
-        FilesManager::loadShader(FilesManager::ShaderType::DirectVertex), VK_SHADER_STAGE_VERTEX_BIT, "main");
-    shader.addShader(
-        FilesManager::loadShader(FilesManager::ShaderType::DirectFragment), VK_SHADER_STAGE_FRAGMENT_BIT, "main");
+    const auto folder = std::filesystem::path{"shaders"};
+    shader.addShader(FilesManager::loadFile(folder / "simple_vert.spv"), VK_SHADER_STAGE_VERTEX_BIT, "main");
+    shader.addShader(FilesManager::loadFile(folder / "simple_frag.spv"), VK_SHADER_STAGE_FRAGMENT_BIT, "main");
 
     VkVertexInputBindingDescription bindingDescription{
         .binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX};

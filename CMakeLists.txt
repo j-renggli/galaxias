@@ -26,6 +26,7 @@ add_subdirectory(core)
 add_subdirectory(game)
 add_subdirectory(math)
 add_subdirectory(orbit)
+add_subdirectory(shaders)
 add_subdirectory(system)
 add_subdirectory(ui)
 
