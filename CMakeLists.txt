@@ -23,13 +23,14 @@ find_package(Catch2 REQUIRED)
 find_package(Eigen3 REQUIRED)
 
 add_subdirectory(core)
+add_subdirectory(game)
 add_subdirectory(math)
 add_subdirectory(orbit)
 add_subdirectory(system)
 add_subdirectory(ui)
 
 set(library_src
-    main.cpp
+    launcher.cpp
     .clang-format
 )
 
@@ -40,6 +41,8 @@ add_executable(galaxias ${library_src})
 set_property(TARGET galaxias PROPERTY COMPILE_WARNING_AS_ERROR ON)
 
 target_link_libraries(galaxias
+    game
+
     math
     orbit
     system
