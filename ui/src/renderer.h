@@ -6,11 +6,13 @@ namespace galaxias
 {
 
 class CommandBuffer;
+class DescriptorSet;
 class Device;
 class IndexBuffer;
 class IIndexedVertices;
 class ISwapChain;
 class Pipeline;
+class UniformBuffer;
 class VertexBuffer;
 
 class Renderer : public QVulkanWindowRenderer
@@ -62,10 +64,10 @@ private:
     VkDeviceMemory deviceMemory_;
     VkBuffer buffer_;
 
-    VkDescriptorBufferInfo uniformBufferInfo_[QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT];
     VkDescriptorPool descriptorPool_;
     VkDescriptorSetLayout descriptorSetLayout_;
     VkDescriptorSet descriptorSet_[QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT];
+    std::vector<std::shared_ptr<UniformBuffer>> uniforms_;
 
     std::unique_ptr<Pipeline> graphicsPipeline_;
 

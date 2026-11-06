@@ -30,7 +30,6 @@ void UI::addObject(std::unique_ptr<IMoveable>&& moveable)
 {
     std::cout << "Add object " << moveable_.size() << std::endl;
     moveable_.push_back(std::move(moveable));
-    std::this_thread::sleep_for(std::chrono::milliseconds(2500));
     if (window_)
     {
         window_->addObject(*moveable_.back()->geometry());

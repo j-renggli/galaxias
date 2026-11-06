@@ -28,9 +28,6 @@ namespace galaxias
 namespace
 {
 
-// Uniform is a single 4x4 matrix
-static const int UNIFORM_DATA_SIZE = 4 * 4 * sizeof(float);
-
 static inline VkDeviceSize realign(VkDeviceSize v, VkDeviceSize byteAlign)
 {
     return (v + byteAlign - 1) & ~(byteAlign - 1);
@@ -264,41 +261,40 @@ void Renderer::setupDescriptor()
            "Create descriptor set layout");
 
     // Quick hack to ensure it works
-    static std::array<std::shared_ptr<UniformBuffer>, QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT> matrices;
-    static std::array<VkWriteDescriptorSet, QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT> descriptors;
-    std::vector<VkDescriptorSetLayout> layouts(QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT, descriptorSetLayout_);
+    std::vector<VkDescriptorSetLayout> layouts(concurrentFrameCount, descriptorSetLayout_);
     // allocate one descriptor set for each frame
     VkDescriptorSetAllocateInfo allocInfo = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
                                              .pNext = nullptr,
                                              // using the pool we just set
                                              .descriptorPool = descriptorPool_,
                                              // only 1 descriptor
-                                             .descriptorSetCount = QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT, // 1,
+                                             .descriptorSetCount = concurrentFrameCount, // 1,
                                              // using the global data layout
                                              .pSetLayouts = layouts.data()};
 
     ensure(deviceFn_->vkAllocateDescriptorSets(device_, &allocInfo, descriptorSet_), "vkAllocateDescriptorSets");
 
-    for (int i = 0; i < QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT; ++i)
+    uniforms_.resize(concurrentFrameCount);
+    for (size_t i = 0; i < concurrentFrameCount; ++i)
     {
-        auto& matrix = matrices.at(i);
-        matrix = std::make_shared<UniformBuffer>(
-            *physical_,
-            std::vector<float>{2.f, 0.f, 0.f, 0.f, 0.f, 0.5f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f});
-        VkDescriptorBufferInfo ubi{.buffer = matrix->buffer(), .offset = 0, .range = sizeof(matrix)};
+        auto& matrix = uniforms_.at(i);
+        constexpr float h = 100.f;
+        constexpr float w = 100.f;
+        matrix = std::make_shared<MvpUniforms>(*physical_, w, h);
+        VkDescriptorBufferInfo ubi{.buffer = matrix->buffer(), .offset = 0, .range = matrix->size()};
 
-        descriptors[i] = VkWriteDescriptorSet{.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                                              .pNext = nullptr,
-                                              .dstSet = descriptorSet_[i],
-                                              .dstBinding = 0, // Matches layout(binding = 0) in shader
-                                              .dstArrayElement = 0,
-                                              .descriptorCount = 1,
-                                              .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                                              .pImageInfo = nullptr,
-                                              .pBufferInfo = &ubi,
-                                              .pTexelBufferView = nullptr};
+        VkWriteDescriptorSet descriptor{.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                                        .pNext = nullptr,
+                                        .dstSet = descriptorSet_[i],
+                                        .dstBinding = 0, // Matches layout(binding = 0) in shader
+                                        .dstArrayElement = 0,
+                                        .descriptorCount = 1,
+                                        .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                                        .pImageInfo = nullptr,
+                                        .pBufferInfo = &ubi,
+                                        .pTexelBufferView = nullptr};
 
-        deviceFn_->vkUpdateDescriptorSets(device_, 1, &descriptors[i], 0, nullptr);
+        deviceFn_->vkUpdateDescriptorSets(device_, 1, &descriptor, 0, nullptr);
     }
 }
 
@@ -372,6 +368,9 @@ void Renderer::releaseSwapChainResources() { swapChain_ = nullptr; }
 
 void Renderer::releaseResources()
 {
+    indexedVertexBuffers_.clear();
+    uniforms_.clear();
+
     graphicsPipeline_ = nullptr;
     // if (pipelineCache_) {
     //   deviceFn_->vkDestroyPipelineCache(device_, pipelineCache_, nullptr);
@@ -415,6 +414,12 @@ void Renderer::startNextFrame()
             commandBuffer_->startRecording(*swapChain_);
             deviceFn_->vkCmdBindPipeline(
                 commandBuffer_->current(), VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline_->raw());
+
+
+            static float rot = 0.f;
+            static float deltaRot = 0.02f;
+            reinterpret_cast<MvpUniforms*>(uniforms_[window_->currentFrame()].get())->setRot(rot);
+            rot += deltaRot;
 
             for (const auto& [vertices, indices] : indexedVertexBuffers_)
             {
@@ -484,8 +489,8 @@ void Renderer::setViewport(const VkCommandBuffer& cmdBuf)
     viewport.y = 0;
     viewport.width = sz.width();
     viewport.height = sz.height();
-    viewport.minDepth = 0;
-    viewport.maxDepth = 1;
+    viewport.minDepth = 0.f;
+    viewport.maxDepth = 1.f;
     deviceFn_->vkCmdSetViewport(cmdBuf, 0, 1, &viewport);
 
     VkRect2D scissor;

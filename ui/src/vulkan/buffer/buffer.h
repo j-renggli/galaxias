@@ -27,6 +27,8 @@ public:
 
     VkBuffer buffer() const { return buffer_; }
 
+    VkDeviceSize size() const { return size_; }
+
 public:
     static inline VkDeviceSize bytesAlign(VkDeviceSize rawSize, VkDeviceSize bytes)
     {

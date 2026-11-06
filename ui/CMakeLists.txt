@@ -1,7 +1,11 @@
 include(sources.cmake REQUIRED)
 
 add_library(${objects_name} OBJECT ${object_library_src})
-add_library(${vulkan_name} OBJECT ${vulkan_library_src})
+add_library(${vulkan_name}
+OBJECT
+    ${vulkan_library_src}
+    $<TARGET_OBJECTS:${objects_name}>
+)
 add_library(${library_name}
 SHARED
     ${library_src}
@@ -62,4 +66,4 @@ PUBLIC
 PRIVATE
 )
 
-#add_subdirectory(test)
+add_subdirectory(test)

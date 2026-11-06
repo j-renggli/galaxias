@@ -4,6 +4,7 @@ set(vulkan_name ${library_name}_vulkan)
 
 set(library_src
     include/${library_name}/indexed_vertices.h
+    include/${library_name}/linalg.h
     include/${library_name}/moveable.h
     include/${library_name}/ui.h
 
@@ -12,6 +13,7 @@ set(library_src
 
 # UI
 set(object_library_src
+    src/ui/matrix.h
     src/ui/moveable.cpp
 )
 
@@ -38,6 +40,8 @@ set(lib_buffer_src
 )
 
 set(lib_pipeline_src
+    src/vulkan/pipeline/descriptor_set.cpp
+    src/vulkan/pipeline/descriptor_set.h
     src/vulkan/pipeline/pipeline.cpp
     src/vulkan/pipeline/pipeline.h
 )
