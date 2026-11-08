@@ -1,6 +1,7 @@
 #pragma once
 
 #include "buffer.h"
+#include <ui/linalg.h>
 
 #include <memory>
 
@@ -38,11 +39,20 @@ private:
     void* mappedBuffer{nullptr};
 };
 
-class MvpUniforms : public UniformBuffer
+class ModelUniform : public UniformBuffer
 {
 public:
-    MvpUniforms(const Device& device, float viewWidth, float viewHeight);
-    ~MvpUniforms();
+    ModelUniform(const Device& device);
+
+private:
+    alignas(16) math::Mat4<float> model_;
+};
+
+class VpUniforms : public UniformBuffer
+{
+public:
+    VpUniforms(const Device& device, float viewWidth, float viewHeight);
+    ~VpUniforms();
 
     // Testing
     void setRot(float r);

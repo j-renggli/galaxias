@@ -29,26 +29,31 @@ UniformBuffer::~UniformBuffer() { fn_.vkUnmapMemory(device_, bufferMemory_); }
 
 void UniformBuffer::update(const void* data) { std::memcpy(mappedBuffer, data, size_); }
 
-struct MvpUniforms::Data
+ModelUniform::ModelUniform(const Device& device)
+    : UniformBuffer(device, sizeof(float) * 16 * 1)
+    , model_{math::Mat4<float>::Identity()}
 {
-    alignas(16) math::Mat4<float> model_;
+    update(reinterpret_cast<const void*>(model_.data()));
+}
+
+struct VpUniforms::Data
+{
     alignas(16) math::Mat4<float> view_;
     alignas(16) math::Mat4<float> proj_;
 };
 
-MvpUniforms::MvpUniforms(const Device& device, float width, float height)
-    : UniformBuffer(device, sizeof(float) * 16 * 3)
+VpUniforms::VpUniforms(const Device& device, float width, float height)
+    : UniformBuffer(device, sizeof(float) * 16 * 2)
     , data_{std::make_unique<Data>(
-          math::Mat4<float>::Identity(),
           math::makeVulkanLookAtMatrix<float>({5.0f, -10.0f, 2.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}),
           math::makeVulkanPerspectiveMatrix<float>(M_PI / 4.f, width / height, 0.01f, 100.f))}
 {
     update(reinterpret_cast<const void*>(data_.get()));
 }
 
-MvpUniforms::~MvpUniforms() = default;
+VpUniforms::~VpUniforms() = default;
 
-void MvpUniforms::setRot(float r)
+void VpUniforms::setRot(float r)
 {
     constexpr float mult = -3.f;
     const float x = mult * sin(r);
