@@ -10,7 +10,7 @@ using namespace galaxias;
 inline void checkCenterOfMass(
     const orbit::CenterOfMass& com, double mu, double t0, double period, double alpha, const orbit::Vector& hExp)
 {
-    CHECK(com.mu().value() == mu);
+    CHECK(com.gravitationalParam().value() == mu);
     CHECK(com.initialTime().value() == t0);
     CHECK(com.orbitType() == orbit::CenterOfMass::OrbitType::Elliptic);
     CHECK(com.orbitalPeriod().low() == 0.);

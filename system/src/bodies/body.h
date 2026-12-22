@@ -1,11 +1,19 @@
 #pragma once
 
+#include <orbit/position.h>
 #include <system/body.h>
 
 #include <memory>
 
 namespace galaxias
 {
+
+namespace orbit
+{
+
+class IUniversalKeplerSolver;
+
+}
 
 namespace system
 {
@@ -29,18 +37,21 @@ public:
 
     std::shared_ptr<Body> parent() const { return parent_.lock(); }
 
+    std::vector<std::shared_ptr<IBody>> satellites() const override;
     const std::vector<std::shared_ptr<Body>>& children() const { return children_; }
 
     void setOrbitalElements(const math::quantity::Metre& lu, const qty::Second& t0);
 
     uint64_t uid() const { return uid_; }
 
-    std::shared_ptr<orbit::CenterOfMass> centerOfMass() const { return com_; }
+    orbit::coordinates::Cartesian coordinatesAt(const qty::Second& time) const override;
+
+    std::optional<orbit::CenterOfMass> centerOfMass() const;
 
 private:
     uint64_t uid_;
 
-    std::shared_ptr<orbit::CenterOfMass> com_;
+    std::unique_ptr<orbit::IUniversalKeplerSolver> solver_;
 
     std::weak_ptr<Body> parent_;
     std::vector<std::shared_ptr<Body>> children_;

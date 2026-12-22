@@ -40,7 +40,7 @@ TEST_CASE("Star orbital elements")
         INFO(lu << " / " << t0);
         star.setOrbitalElements(lu, t0);
         auto com = star.centerOfMass();
-        REQUIRE(com != nullptr);
+        REQUIRE(com);
         checkCenterOfMass(*com, mu, t0, period1, alpha1, h1);
     }
 
@@ -50,7 +50,7 @@ TEST_CASE("Star orbital elements")
         INFO(lu << " / " << t0);
         star.setOrbitalElements(lu, t0);
         auto com = star.centerOfMass();
-        REQUIRE(com != nullptr);
+        REQUIRE(com);
         constexpr double period = 25077566.88036006689071655;
         constexpr double alpha = 1e-11;
         const orbit::Vector h{-705491778888501.75, 1939449626573105.5, 1418399947540472.25};
@@ -63,7 +63,7 @@ TEST_CASE("Star orbital elements")
         INFO(lu << " / " << t0);
         star.setOrbitalElements(lu, t0);
         auto com = star.centerOfMass();
-        REQUIRE(com != nullptr);
+        REQUIRE(com);
         checkCenterOfMass(*com, mu, t0, period1, alpha1, h1);
     }
 }

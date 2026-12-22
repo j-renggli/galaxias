@@ -50,13 +50,47 @@ void Body::setOrbitalElements(const math::quantity::Metre& lu, const qty::Second
     // Now we can assemble the full orbital elements at T = 0
     const orbit::OrbitalElements oe(eccentricity, alpha, inclination, longitude, periapsis);
 
-    std::shared_ptr<orbit::CenterOfMass> parentCom;
-    auto parent = parent_.lock();
-    if (parent)
+    std::optional<orbit::GravitationalParam> parentMu;
+    if (auto parent = parent_.lock())
     {
-        // parentCom = parent->
+        if (auto pcom = parent->centerOfMass(); pcom != std::nullopt)
+        {
+            parentMu = parent->centerOfMass()->gravitationalParam();
+        }
     }
-    com_ = std::make_shared<orbit::CenterOfMass>(bodyMu, t0, oe, parentCom);
+    orbit::CenterOfMass com(bodyMu, t0, oe, parentMu);
+
+    solver_ = orbit::IUniversalKeplerSolver::create(std::move(com));
+}
+
+orbit::coordinates::Cartesian Body::coordinatesAt(const qty::Second& time) const
+{
+    if (!solver_)
+    {
+        throw std::runtime_error("No solver set, did you call setOrbitalElements ?");
+    }
+
+    return solver_->coordinatesAt(time);
+}
+
+std::vector<std::shared_ptr<IBody>> Body::satellites() const
+{
+    std::vector<std::shared_ptr<IBody>> satellites;
+    satellites.reserve(children_.size());
+    std::ranges::transform(children_,
+                           std::back_inserter(satellites),
+                           [](const std::shared_ptr<Body>& body) -> std::shared_ptr<IBody> { return body; });
+    return satellites;
+}
+
+std::optional<orbit::CenterOfMass> Body::centerOfMass() const
+{
+    if (!solver_)
+    {
+        return std::nullopt;
+    }
+
+    return solver_->centerOfMass();
 }
 
 } // namespace system

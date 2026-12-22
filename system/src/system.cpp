@@ -7,6 +7,7 @@
 #include <math/rng/poisson.h>
 #include <math/rng/prng.h>
 
+#include <iostream>
 #include <stack>
 
 namespace galaxias
@@ -19,6 +20,13 @@ namespace system
 
 namespace
 {
+
+template <class R, class T>
+std::ostream& operator<<(std::ostream& ss, const math::quantity::Quantity<R, T>& qty)
+{
+    ss << qty.value();
+    return ss;
+}
 
 using Rng = math::rng::Random;
 
@@ -59,10 +67,12 @@ public:
 
     const orbit::coordinates::GalactoCentric& galacticCoords() const override { return identifier_.coordinates(); }
 
+    std::shared_ptr<IBody> attractor() const override { return centerOfMass_; }
+
 private:
     SystemIdentifier identifier_;
     const std::string name_;
-    std::shared_ptr<IBody> centerOfMass_;
+    std::shared_ptr<Body> centerOfMass_;
 };
 
 System::System(SystemIdentifier&& identifier)
@@ -70,13 +80,6 @@ System::System(SystemIdentifier&& identifier)
     , name_{generateName(Rng{identifier_.dice()})}
 {
 }
-
-// template <class R, class T>
-// std::ostream& operator<<(std::ostream& ss, const math::quantity::Quantity<R, T>& qty)
-// {
-//     ss << qty.value();
-//     return ss;
-// }
 
 void System::initialise()
 {
@@ -142,7 +145,6 @@ void System::initialise()
     // [kg])
     // - The first satellite is therefore at 1 LU [m]
     // - All following satellites N+1 have a distance N * (1 + gamma(4.75, 0.2))
-    constexpr double massToLu = 7.5e-20;
     std::stack<std::shared_ptr<Body>> toUpdate;
     toUpdate.push(*attractor);
     while (!toUpdate.empty())
@@ -159,35 +161,24 @@ void System::initialise()
 
         // 1. Determine the LU for this subsystem
         Rng luDice{systemDice};
-        using MPerKg = math::quantity::Quantity<double, math::unit::Unit<ratio::Zero, ratio::One, ratio::NegOne>>;
-        math::quantity::Metre bodyLu = main->mass() * MPerKg(luDice.uniform(math::Range<double>{0.25, 0.75}));
+        SolarMass inSolarMass{main->mass()};
+        AstronomicalUnit bodyLu{inSolarMass.value() * luDice.uniform(math::Range<double>{0.25, 0.75})};
 
         for (const auto& child : main->children())
         {
             // Set-up the orbital elements of this child
-            child->setOrbitalElements(bodyLu, 0);
+            child->setOrbitalElements(bodyLu.base(), 0);
             toUpdate.push(child);
-            //     const auto cUid = child->uid();
-
         }
     }
+    (*attractor)->setOrbitalElements(1., 0.);
     // const double localUnit =
     // - Local "primary" AU* multiplier is uniform range [0.25, 0.75] * stellar mass
     // - 1st body is at multiplier
     // - All subsequent bodies are in range [0.9, 2.4] logarithmic scale
 
-    // Print for debugging
-    std::function<void(const std::shared_ptr<Body>& current, const std::string& bullets)> print;
-    print = [&print](const std::shared_ptr<Body>& current, const std::string& bullets)
-    {
-        // std::cout << bullets << " " << current->mass() << " kg" << std::endl;
-        const auto& children = current->children();
-        for (size_t i = 0; i < children.size(); ++i)
-        {
-            print(children.at(i), bullets + std::to_string(i + 1) + ".");
-        }
-    };
-    print(*attractor, "1.");
+    centerOfMass_ = *attractor;
+
     bodies.clear();
 }
 

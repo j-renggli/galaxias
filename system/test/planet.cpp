@@ -16,7 +16,7 @@ TEST_CASE("Planet constructor")
     CHECK(planet.uid() == 0x65094a0ab526fa3a);
     CHECK(planet.parent() == nullptr);
     CHECK(planet.children().empty());
-    CHECK(planet.centerOfMass() == nullptr);
+    CHECK(!planet.centerOfMass());
 }
 
 TEST_CASE("Planet orbital elements")
@@ -34,7 +34,7 @@ TEST_CASE("Planet orbital elements")
         INFO(lu << " / " << t0);
         planet.setOrbitalElements(lu, t0);
         auto com = planet.centerOfMass();
-        REQUIRE(com != nullptr);
+        REQUIRE(com);
         checkCenterOfMass(*com, mu, t0, period1, alpha1, h1);
     }
 
@@ -44,7 +44,7 @@ TEST_CASE("Planet orbital elements")
         INFO(lu << " / " << t0);
         planet.setOrbitalElements(lu, t0);
         auto com = planet.centerOfMass();
-        REQUIRE(com != nullptr);
+        REQUIRE(com);
         constexpr double period = 4.65032242285318009;
         constexpr double alpha = 0.00001;
         const orbit::Vector h{
@@ -58,7 +58,7 @@ TEST_CASE("Planet orbital elements")
         INFO(lu << " / " << t0);
         planet.setOrbitalElements(lu, t0);
         auto com = planet.centerOfMass();
-        REQUIRE(com != nullptr);
+        REQUIRE(com);
         checkCenterOfMass(*com, mu, t0, period1, alpha1, h1);
     }
 }
