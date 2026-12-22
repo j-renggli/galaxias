@@ -394,79 +394,77 @@ void Renderer::startNextFrame()
 {
     try
     {
+        Frame& current = **currentFrame_; // TODO: Not always the same
+        const QSize sz = window_->swapChainImageSize();
+        current.startRecording(/**swapChain_, */ sz.width(), sz.height());
+
+        current.descriptors.clear();
+
+        // All buffers using the same shader from this pipeline are drawn now.
+        auto it = descriptorSetLayouts_.begin();
+
+        deviceFn_->vkCmdBindPipeline(
+            current.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, it->second.pipeline->raw());
+
+        VkDescriptorBufferInfo camUbi = current.cameraBI();
+
+        for (const auto& [vertices, indices] : indexedVertexBuffers_)
         {
-            Frame& current = **currentFrame_; // TODO: Not always the same
-            const QSize sz = window_->swapChainImageSize();
-            current.startRecording(/**swapChain_, */ sz.width(), sz.height());
+            VkBuffer vertexBuffers[] = {vertices->buffer()};
+            VkDeviceSize offsets[] = {0};
+            auto commandBuffer = current.commandBuffer(); // TODO: Use transfer buffer for uploads before the rest !
+            deviceFn_->vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
 
-            current.descriptors.clear();
+            indices->bind(*physical_, commandBuffer);
 
-            // All buffers using the same shader from this pipeline are drawn now.
-            auto it = descriptorSetLayouts_.begin();
+            std::vector<VkDescriptorSet> sets;
 
-            deviceFn_->vkCmdBindPipeline(
-                current.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, it->second.pipeline->raw());
-
-            VkDescriptorBufferInfo camUbi = current.cameraBI();
-            for (const auto& [vertices, indices] : indexedVertexBuffers_)
+            for (const auto& uniform : current.uniforms())
             {
-                VkBuffer vertexBuffers[] = {vertices->buffer()};
-                VkDeviceSize offsets[] = {0};
-                auto commandBuffer = current.commandBuffer(); // TODO: Use transfer buffer for uploads before the rest !
-                deviceFn_->vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
+                uniform->update();
+                VkDescriptorBufferInfo ubi{.buffer = uniform->buffer(), .offset = 0, .range = uniform->size()};
 
-                indices->bind(*physical_, commandBuffer);
+                constexpr size_t nbBindings = 2;
+                std::array<VkDescriptorBufferInfo, nbBindings> bis = {{camUbi, ubi}};
+                std::array<VkWriteDescriptorSet, nbBindings> writeSet;
 
-                std::vector<VkDescriptorSet> sets;
-
-                for (const auto& uniform : current.uniforms())
+                auto desc = descriptorPool_->createSet(*it->second.descriptorSetLayout);
+                current.descriptors.push_back(desc);
+                sets.push_back(desc->set());
+                for (size_t iUnif = 0; iUnif < nbBindings; ++iUnif)
                 {
-                    uniform->update();
-
-                    constexpr size_t nbBindings = 1;
-                    std::array<VkWriteDescriptorSet, nbBindings> descSet;
-
-                    VkDescriptorBufferInfo ubi{.buffer = uniform->buffer(), .offset = 0, .range = uniform->size()};
-                    std::array<VkDescriptorBufferInfo, 2> bis = {{camUbi, ubi}};
-                    {
-                        auto desc = descriptorPool_->createSet(*it->second.descriptorSetLayout);
-                        current.descriptors.push_back(desc);
-                        sets.push_back(desc->set());
-                        constexpr uint32_t camBnd = 0;
-                        descSet[camBnd] = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                                           .pNext = nullptr,
-                                           .dstSet = desc->set(),
-                                           .dstBinding = camBnd,
-                                           .dstArrayElement = 0,
-                                           .descriptorCount = bis.size(),
-                                           .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                                           .pImageInfo = nullptr,
-                                           .pBufferInfo = bis.data(),
-                                           .pTexelBufferView = nullptr};
-                    }
-
-                    physical_->functions().vkUpdateDescriptorSets(device_, descSet.size(), descSet.data(), 0, nullptr);
-
-                    deviceFn_->vkCmdBindDescriptorSets(
-                        commandBuffer,
-                        VK_PIPELINE_BIND_POINT_GRAPHICS,
-                        it->second.descriptorSetLayout->rawPipeline(),
-                        0,
-                        sets.size(),
-                        sets.data(),
-                        0,
-                        nullptr);
-
-                    deviceFn_->vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(indices->count()), 1, 0, 0, 0);
+                    writeSet[iUnif] = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                                       .pNext = nullptr,
+                                       .dstSet = desc->set(),
+                                       .dstBinding = static_cast<uint32_t>(iUnif),
+                                       .dstArrayElement = 0,
+                                       .descriptorCount = 1,
+                                       .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                                       .pImageInfo = nullptr,
+                                       .pBufferInfo = &bis[iUnif],
+                                       .pTexelBufferView = nullptr};
                 }
-            }
-            current.stopRecording();
 
-            currentFrame_ = nextFrame_;
-            if (++nextFrame_ == frameData_.end())
-            {
-                nextFrame_ = frameData_.begin();
+                physical_->functions().vkUpdateDescriptorSets(device_, writeSet.size(), writeSet.data(), 0, nullptr);
+
+                deviceFn_->vkCmdBindDescriptorSets(commandBuffer,
+                                                   VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                                   it->second.descriptorSetLayout->rawPipeline(),
+                                                   0,
+                                                   sets.size(),
+                                                   sets.data(),
+                                                   0,
+                                                   nullptr);
+
+                deviceFn_->vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(indices->count()), 1, 0, 0, 0);
             }
+        }
+        current.stopRecording();
+
+        currentFrame_ = nextFrame_;
+        if (++nextFrame_ == frameData_.end())
+        {
+            nextFrame_ = frameData_.begin();
         }
 
         window_->frameReady();

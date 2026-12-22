@@ -56,7 +56,7 @@ void CameraUniforms::setProjection(int width, int height)
 
 void CameraUniforms::setRot(float r)
 {
-    constexpr float mult = 0.f; // -3.f;
+    constexpr float mult = -3.f;
     const float x = mult * sin(r);
     const float y = mult * cos(r) * sin(r / 5.f);
     const float z = mult * cos(r / 5.f);
