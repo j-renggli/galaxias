@@ -7,13 +7,21 @@
 namespace galaxias
 {
 
-class CommandBuffer;
+class CommandPool;
+class DataTransferCommand;
+class DescriptorPool;
 class DescriptorSet;
+class DescriptorSetLayout;
 class Device;
+class Frame;
 class IndexBuffer;
 class IIndexedVertices;
 class ISwapChain;
+class ModelUniform;
 class Pipeline;
+class Queue;
+class RenderItems;
+class Shader;
 class UniformBuffer;
 class VertexBuffer;
 
@@ -31,6 +39,7 @@ public:
     void startNextFrame() override;
 
     void createIndexedVertexBuffer(const IIndexedVertices& indexedVertices);
+    void createUniforms();
 
     void cleanup();
 
@@ -52,34 +61,40 @@ private:
     // void createPipelineCache();
     // void createPipelineLayout();
 
-    VkCommandBuffer beginRenderPass();
-    void setViewport(const VkCommandBuffer& cmdBuf);
-    //    void endRenderPass(const VkCommandBuffer& cmdBuf);
+    std::shared_ptr<Shader> createShader();
 
 private:
     QVulkanWindow* window_;
     VkDevice device_;
     QVulkanDeviceFunctions* deviceFn_;
-    std::unique_ptr<ISwapChain> swapChain_;
 
     std::unique_ptr<Device> physical_;
-    std::unique_ptr<CommandBuffer> commandBuffer_;
+    std::unique_ptr<Queue> transferQueue_;
+
+    std::unique_ptr<CommandPool> commandPool_;
+    std::shared_ptr<DataTransferCommand> transferCommandBuffer_;
+
     std::vector<std::pair<std::shared_ptr<VertexBuffer>, std::shared_ptr<IndexBuffer>>> indexedVertexBuffers_;
 
     VkDeviceMemory deviceMemory_;
     VkBuffer buffer_;
 
-    VkDescriptorPool descriptorPool_;
-    VkDescriptorSetLayout descriptorSetLayout_;
-    VkDescriptorSet descriptorSet_[QVulkanWindow::MAX_CONCURRENT_FRAME_COUNT];
-    std::vector<std::shared_ptr<UniformBuffer>> uniforms_;
+    using FrameVector = std::vector<std::shared_ptr<Frame>>;
+    FrameVector frameData_;
+    FrameVector::iterator currentFrame_;
+    FrameVector::iterator nextFrame_;
 
-    std::unique_ptr<Pipeline> graphicsPipeline_;
+    std::unique_ptr<DescriptorPool> descriptorPool_;
+    struct ShaderStuff
+    {
+        std::shared_ptr<DescriptorSetLayout> descriptorSetLayout;
+        std::shared_ptr<Shader> shader;
+        std::shared_ptr<Pipeline> pipeline;
+    };
+    std::map<size_t, ShaderStuff> descriptorSetLayouts_;
 
     //    float m_green = 0.f;
     float m_rotation = 0.2f;
-
-    QMatrix4x4 projectionMatrix_;
 
     enum class State
     {
@@ -95,7 +110,6 @@ private:
 class VulkanWindow : public QVulkanWindow
 {
 public:
-    //    ~VulkanWindow();
     QVulkanWindowRenderer* createRenderer() override;
 
     void closeEvent(QCloseEvent*) override;

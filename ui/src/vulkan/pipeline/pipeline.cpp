@@ -10,8 +10,6 @@ namespace galaxias
 
 Pipeline::Pipeline(const Device& device)
     : device_{device}
-    // fn_{device.functions()}
-    // , device_{device.logical()}
 {
 }
 
@@ -20,26 +18,13 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
                                    const ISwapChain& swapChain,
                                    const VkVertexInputBindingDescription& bindingDescription,
                                    const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions,
-                                   const VkDescriptorSetLayout& descriptorSetLayout)
+                                   VkPipelineLayout pipelineLayout)
     : Pipeline{device}
 {
     const auto& fn = device_.functions();
     VkDevice logical = device_.logical();
 
-    // Layout
-    VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
-    pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    if (descriptorSetLayout)
-    {
-        pipelineLayoutInfo.setLayoutCount = 1;
-        pipelineLayoutInfo.pSetLayouts = &descriptorSetLayout;
-    }
-    pipelineLayoutInfo.pushConstantRangeCount = 0;
 
-    if (fn.vkCreatePipelineLayout(logical, &pipelineLayoutInfo, nullptr, &layout_) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to create pipeline layout!");
-    }
 
     // Pipeline params
     VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
@@ -68,11 +53,18 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
     rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
     rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
     rasterizer.depthBiasEnable = VK_FALSE;
+    // Pipeline depth state
+    VkPipelineDepthStencilStateCreateInfo depthStencil = {};
+    depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depthStencil.depthTestEnable = VK_TRUE;
+    depthStencil.depthWriteEnable = VK_TRUE;
+    depthStencil.depthCompareOp = VK_COMPARE_OP_LESS; // Standard
+    depthStencil.depthBoundsTestEnable = VK_FALSE;
 
     VkPipelineMultisampleStateCreateInfo multisampling{};
     multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisampling.sampleShadingEnable = VK_FALSE;
-    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_8_BIT;
 
     VkPipelineColorBlendAttachmentState colorBlendAttachment{};
     colorBlendAttachment.colorWriteMask =
@@ -107,10 +99,11 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
     pipelineInfo.pMultisampleState = &multisampling;
     pipelineInfo.pColorBlendState = &colorBlending;
     pipelineInfo.pDynamicState = &dynamicState;
-    pipelineInfo.layout = layout_;
+    pipelineInfo.layout = pipelineLayout;
     pipelineInfo.renderPass = swapChain.renderPass();
     pipelineInfo.subpass = 0;
     pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
+    pipelineInfo.pDepthStencilState = &depthStencil;
 
     if (fn.vkCreateGraphicsPipelines(logical, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline_) != VK_SUCCESS)
     {
@@ -124,7 +117,6 @@ GraphicsPipeline::~GraphicsPipeline()
     VkDevice logical = device_.logical();
 
     fn.vkDestroyPipeline(logical, pipeline_, nullptr);
-    fn.vkDestroyPipelineLayout(logical, layout_, nullptr);
 }
 
 } // namespace galaxias

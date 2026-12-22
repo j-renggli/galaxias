@@ -1,8 +1,10 @@
 #pragma once
 
+#ifndef VK_NO_PROTOTYPES
 #define VK_NO_PROTOTYPES 1
-
+#endif
 #include "../device.h"
+#undef VK_NO_PROTOTYPES
 
 #include <vulkan/vulkan_core.h>
 
@@ -17,32 +19,24 @@ class ISwapChain;
 class Queue
 {
 public:
-    Queue(const Device& device);
+    Queue(const Device& device, Device::FamilyQueue family);
+
+    VkQueue raw() const { return queue_; }
 
 protected:
     VkQueue queue_;
-    const Device& device_;
 };
 
-// class SubmitQueue : public Queue
-//{
-// public:
-//     SubmitQueue(const Device& device);
-
-//    void submit(const CommandBuffer& command,
-//                const IFences& fences,
-//                const std::vector<VkSemaphore>& waitSemaphores,
-//                const std::vector<VkPipelineStageFlags>& waitStages,
-//                const std::vector<VkSemaphore>& signalSemaphores);
-//};
-
-class PresentQueue : public Queue
+class TransferQueue : public Queue
 {
 public:
-    PresentQueue(const Device& device);
+    TransferQueue(const Device& device);
+};
 
-    VkResult
-    present(const ISwapChain& swapChain, const std::vector<VkSemaphore>& signalSemaphores, uint32_t imageIndex);
+class GraphicsQueue : public Queue
+{
+public:
+    GraphicsQueue(const Device& device);
 };
 
 } // namespace galaxias

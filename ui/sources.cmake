@@ -21,10 +21,6 @@ set(object_library_src
 set(lib_buffer_src
     src/vulkan/buffer/buffer.cpp
     src/vulkan/buffer/buffer.h
-    src/vulkan/buffer/command.cpp
-    src/vulkan/buffer/command.h
-    src/vulkan/buffer/command_pool.cpp
-    src/vulkan/buffer/command_pool.h
     src/vulkan/buffer/index.cpp
     src/vulkan/buffer/index.h
     src/vulkan/buffer/shader.cpp
@@ -39,15 +35,29 @@ set(lib_buffer_src
     src/vulkan/buffer/vertex.h
 )
 
+set(lib_command_src
+    src/vulkan/command/buffer.cpp
+    src/vulkan/command/buffer.h
+    src/vulkan/command/pool.cpp
+    src/vulkan/command/pool.h
+)
+
 set(lib_pipeline_src
+    src/vulkan/pipeline/descriptor.cpp
+    src/vulkan/pipeline/descriptor.h
     src/vulkan/pipeline/descriptor_set.cpp
     src/vulkan/pipeline/descriptor_set.h
+    src/vulkan/pipeline/descriptor_set_layout.cpp
+    src/vulkan/pipeline/descriptor_set_layout.h
     src/vulkan/pipeline/pipeline.cpp
     src/vulkan/pipeline/pipeline.h
+    src/vulkan/pipeline/render_item.cpp
+    src/vulkan/pipeline/render_item.h
 )
 
 set(vulkan_library_src
     ${lib_buffer_src}
+    ${lib_command_src}
     ${lib_pipeline_src}
     src/vulkan/queue/fence.cpp
     src/vulkan/queue/fence.h
@@ -56,6 +66,8 @@ set(vulkan_library_src
     src/vulkan/queue/semaphore.cpp
     src/vulkan/queue/semaphore.h
 
+    src/vulkan/render/frame.cpp
+    src/vulkan/render/frame.h
     src/vulkan/render/render_pass.cpp
     src/vulkan/render/render_pass.h
     src/vulkan/render/swap_chain.cpp

@@ -1,8 +1,7 @@
 #include "vertex.h"
 
+#include "../command/buffer.h"
 #include "../device.h"
-#include "command.h"
-#include "staging.h"
 
 namespace galaxias
 {
@@ -16,23 +15,12 @@ VertexBuffer::VertexBuffer(const Device& device, VkDeviceSize bufferSize)
 }
 
 std::shared_ptr<VertexBuffer>
-VertexBuffer::createFromSpan(const Device& device, CommandBuffer& command, const std::span<const int8_t>& data)
+VertexBuffer::createFromSpan(const Device& device, DataTransferCommand& transfer, const std::span<const int8_t>& data)
 {
-    // Staging part
-    StagingBuffer staging{device, data.size()};
-
-    staging.copyFromHost(data);
-
-    // Device buffer
+    // TODO: Don't upload vertex independently from indices. Instead initialise transfer outside, start upload here,
+    // queue multiple uploads...
     std::shared_ptr<VertexBuffer> buffer{new VertexBuffer{device, data.size()}};
-    command.submitOnce(
-        [&device, &staging, &buffer, size = data.size()](VkCommandBuffer commandBuffer)
-        {
-            VkBufferCopy copyRegion{};
-            copyRegion.size = size;
-            device.functions().vkCmdCopyBuffer(commandBuffer, staging.buffer(), buffer->buffer(), 1, &copyRegion);
-        },
-        true);
+    transfer.upload(data, buffer->buffer(), true);
 
     return buffer;
 }

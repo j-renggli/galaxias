@@ -25,8 +25,6 @@ public:
 
 protected:
     const Device& device_;
-    // const IFunctions& fn_;
-    // const VkDevice device_;
     VkPipeline pipeline_;
 };
 
@@ -38,16 +36,9 @@ public:
                      const ISwapChain& swapChain,
                      const VkVertexInputBindingDescription& bindingDescription,
                      const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions,
-                     const VkDescriptorSetLayout& descriptorSetLayout = nullptr);
+                     VkPipelineLayout pipelineLayout);
     ~GraphicsPipeline();
 
-    VkPipelineLayout layout_;
-    //    std::unique_ptr<PipelineLayout> layout_;
-    //    const IFunctions& fn_;
-    //    const VkDevice device_;
-    //        VkPipeline pipeline_;
-    //    //  PipelineLayout
-    //    //     VkRenderPass renderPass_;
 };
 
 } // namespace galaxias

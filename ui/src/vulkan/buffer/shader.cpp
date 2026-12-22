@@ -28,11 +28,11 @@ void Shader::addShader(const ShaderData& data, VkShaderStageFlagBits flags, cons
     //    createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
     //    createInfo.codeSize = code.size();
     //    createInfo.pCode = reinterpret_cast<const uint32_t *>(code.data());
-    VkShaderModuleCreateInfo createInfo /*_.emplace_back(*/ {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-                                                             nullptr,
-                                                             static_cast<VkShaderModuleCreateFlags>(0),
-                                                             data.bytes(),
-                                                             data.data()};
+    VkShaderModuleCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+                                        .pNext = nullptr,
+                                        .flags = static_cast<VkShaderModuleCreateFlags>(0),
+                                        .codeSize = data.bytes(),
+                                        .pCode = data.data()};
 
     shaderModules_.resize(shaderModules_.size() + 1);
 
@@ -53,13 +53,14 @@ void Shader::addShader(const ShaderData& data, VkShaderStageFlagBits flags, cons
     //    shaderModules_.resize(createInfo_.size());
     ensure(fn_.vkCreateShaderModule(device_, &createInfo, nullptr, &shaderModules_.back()), "Create shader module");
 
+    entryPoints_.push_back(name);
     //    VkPipelineShaderStageCreateInfo info;
     VkPipelineShaderStageCreateInfo test{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
                                          nullptr,
                                          static_cast<VkPipelineShaderStageCreateFlags>(0),
                                          flags,
                                          shaderModules_.back(),
-                                         name.c_str(),
+                                         entryPoints_.back().c_str(),
                                          nullptr};
     stages_.push_back(test);
     //    const auto test2 = test;

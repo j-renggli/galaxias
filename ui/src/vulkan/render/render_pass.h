@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #define VK_NO_PROTOTYPES 1
 
 #include <vulkan/vulkan_core.h>
@@ -13,7 +15,7 @@ class IFunctions;
 class RenderPass
 {
 public:
-    RenderPass(const Device& device, const VkFormat& imageFormat);
+    RenderPass(const Device& device, const std::array<VkFormat, 2>& imageFormat);
     ~RenderPass();
 
     VkRenderPass& raw() { return renderPass_; }

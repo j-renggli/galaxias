@@ -13,11 +13,14 @@ class Device;
 class DescriptorSet
 {
 public:
-    DescriptorSet(const Device& device);
+    DescriptorSet(const Device& device, VkDescriptorPool pool, VkDescriptorSetLayout layout);
+    ~DescriptorSet();
+
+    VkDescriptorSet set() const { return set_; }
 
 private:
     const Device& device_;
-    VkDescriptorSetLayout layout_;
+    VkDescriptorSet set_;
 };
 
 } // namespace galaxias

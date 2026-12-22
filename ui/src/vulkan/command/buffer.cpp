@@ -1,13 +1,17 @@
-#include "command.h"
+#include "buffer.h"
 
+#include "../buffer/buffer.h"
+#include "../buffer/staging.h"
 #include "../device.h"
 #include "../queue/fence.h"
+#include "../queue/queue.h"
 #include "../queue/semaphore.h"
 #include "../render/swap_chain.h"
 #include "../utils.h"
-#include "command_pool.h"
+#include "pool.h"
 
 #include <list>
+#include <thread>
 
 namespace galaxias
 {
@@ -30,7 +34,142 @@ struct Sync
     Fence fence;
 };
 
+int i = 0;
+
 } // namespace
+
+CommandBufferNew::CommandBufferNew(const Device& device, const Queue& queue, VkCommandBuffer raw)
+    : fn_{device.functions()}
+    , raw_{raw}
+{
+}
+
+CommandBufferNew::~CommandBufferNew() = default;
+
+void CommandBufferNew::startRecording(const ISwapChain& swapChain)
+{
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    fn_.vkResetCommandBuffer(raw_, /*VkCommandBufferResetFlagBits*/ 0);
+
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+
+    ensure(fn_.vkBeginCommandBuffer(raw_, &beginInfo), "Begin recording command buffer");
+
+    const auto extent = swapChain.extent();
+    VkRenderPassBeginInfo renderPassInfo{};
+    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    renderPassInfo.renderPass = swapChain.renderPass();
+    renderPassInfo.framebuffer = swapChain.currentFramebuffer();
+    renderPassInfo.renderArea.offset = {0, 0};
+    renderPassInfo.renderArea.extent = extent;
+
+    constexpr size_t numClearColors{3};
+    VkClearValue clearValues[numClearColors];
+    VkClearColorValue clearColor = {{0.0f, 0.0f, 0.0f, 1.0f}};
+    clearColor.float32[i] = 0.02f;
+    i = (i + 1) % 3;
+    VkClearDepthStencilValue clearDS = {1.0f, 0};
+    clearValues[0].color = clearColor;
+    clearValues[1].depthStencil = clearDS;
+    clearValues[2].color = clearColor;
+
+    renderPassInfo.clearValueCount = numClearColors;
+    renderPassInfo.pClearValues = clearValues;
+
+    fn_.vkCmdBeginRenderPass(raw_, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+
+    VkViewport viewport{};
+    viewport.x = 0.0f;
+    viewport.y = 0.0f;
+    viewport.width = static_cast<float>(extent.width);
+    viewport.height = static_cast<float>(extent.height);
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+    fn_.vkCmdSetViewport(raw_, 0, 1, &viewport);
+
+    VkRect2D scissor{};
+    scissor.offset = {0, 0};
+    scissor.extent = extent;
+    fn_.vkCmdSetScissor(raw_, 0, 1, &scissor);
+}
+
+void CommandBufferNew::stopRecording(VkQueue queue,
+                                     VkFence fence,
+                                     const std::vector<VkSemaphore>& waitForSemaphores,
+                                     const std::vector<VkSemaphore>& signalToSemaphores)
+{
+    fn_.vkCmdEndRenderPass(raw_);
+    ensure(fn_.vkEndCommandBuffer(raw_), "End recording command buffer");
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+
+    std::vector<VkPipelineStageFlags> waitStages(waitForSemaphores.size(),
+                                                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+    submitInfo.waitSemaphoreCount = waitForSemaphores.size();
+    submitInfo.pWaitSemaphores = waitForSemaphores.data();
+    submitInfo.pWaitDstStageMask = waitStages.data();
+
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &raw_;
+
+    submitInfo.signalSemaphoreCount = signalToSemaphores.size();
+    submitInfo.pSignalSemaphores = signalToSemaphores.data();
+
+    if (fn_.vkQueueSubmit(queue, 1, &submitInfo, fence) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to submit draw command buffer!");
+    }
+}
+
+////////////////////////////////////////////////////////////////
+
+DataTransferCommand::DataTransferCommand(const Device& device, const Queue& queue, VkCommandBuffer raw)
+    : device_{device}
+    , queue_{queue}
+    , raw_{raw}
+{
+}
+
+DataTransferCommand::~DataTransferCommand() = default;
+
+void DataTransferCommand::upload(const std::span<const int8_t>& data, VkBuffer buffer, bool synchronise) const
+{
+    // TODO: Synchronise does not belong here, but to the queue !
+    // Staging part
+    StagingBuffer staging{device_, data.size()};
+    staging.copyFromHost(data);
+
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+
+    const auto& fn = device_.functions();
+    ensure(fn.vkBeginCommandBuffer(raw_, &beginInfo), "Begin command buffer");
+
+    VkBufferCopy copyRegion{};
+    copyRegion.size = data.size();
+
+    fn.vkCmdCopyBuffer(raw_, staging.buffer(), buffer, 1, &copyRegion);
+
+    ensure(fn.vkEndCommandBuffer(raw_), "End command buffer");
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &raw_;
+
+    ensure(fn.vkQueueSubmit(queue_.raw(), 1, &submitInfo, VK_NULL_HANDLE), "Submit queue");
+
+    if (synchronise)
+    {
+        ensure(fn.vkQueueWaitIdle(queue_.raw()), "Wait for queue");
+    }
+}
+
+////////////////////////////////////////////////////////////////
 
 struct CommandBuffer::Impl
 {
@@ -51,14 +190,15 @@ struct CommandBuffer::Impl
         allocInfo.commandPool = pool_.raw();
         allocInfo.commandBufferCount = bufferCount;
 
-        ensure(device.functions().vkAllocateCommandBuffers(device.device(), &allocInfo, buffers.data()),
+        ensure(device.functions().vkAllocateCommandBuffers(device.logical(), &allocInfo, buffers.data()),
                "Allocate command buffers");
         for (const auto& buffer : buffers)
         {
             sync_.emplace_back(device, buffer);
         }
 
-        device.functions().vkGetDeviceQueue(device.device(), device.graphicsFamilyQueue(), 0, &graphicsQueue_);
+        device.functions().vkGetDeviceQueue(
+            device.device(), device.getFamilyQueue(Device::FamilyQueue::Graphics), 0, &graphicsQueue_);
 
         current_ = sync_.begin();
     }

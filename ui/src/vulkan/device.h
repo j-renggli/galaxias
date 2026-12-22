@@ -75,9 +75,12 @@ public:
     VK_CALLABLE(vkCmdBeginRenderPass);
     VK_CALLABLE(vkCmdBindIndexBuffer);
     VK_CALLABLE(vkCmdCopyBuffer);
+    VK_CALLABLE(vkCmdEndRenderPass);
     VK_CALLABLE(vkCmdSetScissor);
     VK_CALLABLE(vkCmdSetViewport);
     VK_CALLABLE(vkDestroyBuffer);
+    VK_CALLABLE(vkDestroyDescriptorPool);
+    VK_CALLABLE(vkDestroyDescriptorSetLayout);
     VK_CALLABLE(vkDestroyFence);
     VK_CALLABLE(vkDestroyFramebuffer);
     VK_CALLABLE(vkDestroyImageView);
@@ -94,12 +97,15 @@ public:
     VK_CALLABLE(vkResetCommandBuffer);
     VK_CALLABLE(vkResetFences);
     VK_CALLABLE(vkUnmapMemory);
+    VK_CALLABLE(vkUpdateDescriptorSets);
 
     VK_CALLABLE_WITH_RESULT(vkAllocateCommandBuffers);
+    VK_CALLABLE_WITH_RESULT(vkAllocateDescriptorSets);
     VK_CALLABLE_WITH_RESULT(vkAllocateMemory);
     VK_CALLABLE_WITH_RESULT(vkBeginCommandBuffer);
     VK_CALLABLE_WITH_RESULT(vkBindBufferMemory);
-    //    VK_CALLABLE_WITH_RESULT(vkCreateBuffer);
+    VK_CALLABLE_WITH_RESULT(vkCreateDescriptorPool);
+    VK_CALLABLE_WITH_RESULT(vkCreateDescriptorSetLayout);
     VK_CALLABLE_WITH_RESULT(vkCreateFence);
     VK_CALLABLE_WITH_RESULT(vkCreateFramebuffer);
     VK_CALLABLE_WITH_RESULT(vkCreateGraphicsPipelines);
@@ -129,7 +135,6 @@ public:
 
     //    VK_FUNCTION(vkEnumerateDeviceExtensionProperties)
 
-    VK_EXTENSION_WITH_RESULT(vkAcquireNextImage);
     VK_EXTENSION_WITH_RESULT(vkCreateSwapchain);
     VK_EXTENSION_WITH_RESULT(vkGetSwapchainImages);
     VK_EXTENSION(vkDestroySwapchain);
@@ -168,6 +173,7 @@ public:
 
     virtual uint32_t graphicsFamily() const = 0;
     virtual uint32_t presentFamily() const = 0;
+    virtual uint32_t transferFamily() const = 0;
 };
 
 class Device
@@ -187,17 +193,16 @@ public:
            VkDeviceSize alignmentBytes);
 
     Device(const Device&) = delete;
-    Device(Device&&)noexcept = delete;
+    Device(Device&&) noexcept = delete;
 
     ~Device();
 
     Device& operator=(const Device&) = delete;
-    Device& operator=(Device&&)noexcept = delete;
+    Device& operator=(Device&&) noexcept = delete;
 
     VkSurfaceKHR surface() const { return surface_->raw(); }
     VkPhysicalDevice physical() const { return physical_->raw(); }
-    // Deprecated
-    VkDevice device() const { return logical_->raw(); }
+    [[deprecated]] VkDevice device() const { return logical_->raw(); }
     VkDevice logical() const { return logical_->raw(); }
 
     const IFunctions& functions() const { return *functions_; }
@@ -206,8 +211,13 @@ public:
 
     uint32_t memoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
 
-    uint32_t graphicsFamilyQueue() const;
-    uint32_t presentFamilyQueue() const;
+    enum class FamilyQueue
+    {
+        Transfer,
+        Graphics,
+        Present
+    };
+    uint32_t getFamilyQueue(FamilyQueue family) const;
 
 private:
     const std::unique_ptr<ISimpleWrapper<VkSurfaceKHR>> surface_;

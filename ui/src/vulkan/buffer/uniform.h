@@ -29,11 +29,13 @@ public:
     {
     }
 
+    void update(); // TODO: On a command buffer ???
+
 protected:
     UniformBuffer(const Device& device, size_t bufferSize);
-    UniformBuffer(const Device& device, const std::span<const int8_t>& data);
 
-    void update(const void* data);
+private:
+    virtual const void* cpuData() const = 0;
 
 private:
     void* mappedBuffer{nullptr};
@@ -45,19 +47,25 @@ public:
     ModelUniform(const Device& device);
 
 private:
+    const void* cpuData() const override;
+
     alignas(16) math::Mat4<float> model_;
 };
 
-class VpUniforms : public UniformBuffer
+class CameraUniforms : public UniformBuffer
 {
 public:
-    VpUniforms(const Device& device, float viewWidth, float viewHeight);
-    ~VpUniforms();
+    CameraUniforms(const Device& device);
+    ~CameraUniforms();
+
+    void setProjection(int width, int height);
 
     // Testing
     void setRot(float r);
 
 private:
+    const void* cpuData() const override;
+
     struct Data;
     std::unique_ptr<Data> data_;
 };

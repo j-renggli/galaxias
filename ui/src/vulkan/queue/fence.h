@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+
 #define VK_NO_PROTOTYPES 1
 
 #include <vulkan/vulkan_core.h>
@@ -18,9 +20,12 @@ public:
 
     VkFence raw() const { return fence_; }
 
-    void activate();
+    [[deprecated]] void activate();
 
-    void reset();
+    [[deprecated]] void reset();
+
+    /// Wait for the fence to be activated and reset it
+    bool waitFor(std::chrono::nanoseconds timeout);
 
 private:
     const Device& device_;

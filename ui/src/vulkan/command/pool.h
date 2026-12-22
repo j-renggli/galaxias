@@ -2,10 +2,22 @@
 
 #include <vulkan/vulkan_core.h>
 
+#include <memory>
+#include <vector>
+
 namespace galaxias
 {
 
+class CommandBufferNew;
+class DataTransferCommand;
 class Device;
+class Queue;
+
+class ICommandBuffer
+{
+public:
+    virtual ~ICommandBuffer() {}
+};
 
 class CommandPool
 {
@@ -21,8 +33,12 @@ public:
 
     VkCommandPool raw() const { return pool_; }
 
+    std::vector<std::shared_ptr<CommandBufferNew>> createCommandBuffers(const Queue& queue, size_t count, bool primary);
+    std::vector<std::shared_ptr<DataTransferCommand>>
+    createDataTransferBuffers(const Queue& queue, size_t count, bool primary);
+
 private:
-    VkDevice device_;
+    const Device& device_;
     VkCommandPool pool_;
 };
 

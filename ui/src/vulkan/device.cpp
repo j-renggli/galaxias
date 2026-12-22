@@ -42,7 +42,9 @@ public:
 
     uint32_t graphicsFamily() const override { return graphicsFamily_; }
     uint32_t presentFamily() const override { return presentFamily_; }
+    uint32_t transferFamily() const override { return transferFamily_; }
 
+    uint32_t transferFamily_ = -1;
     uint32_t graphicsFamily_ = -1;
     uint32_t presentFamily_ = -1;
 
@@ -88,13 +90,19 @@ Device::Device(VkPhysicalDevice physical,
     functions_->vkGetPhysicalDeviceQueueFamilyProperties(physical, &queueFamilyCount, nullptr);
     std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
     functions_->vkGetPhysicalDeviceQueueFamilyProperties(physical, &queueFamilyCount, queueFamilies.data());
-    size_t found = 0;
+    int found = 0;
     for (size_t i = 0; i < queueFamilies.size(); ++i)
     {
         if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
         {
             static_cast<PhysicalDeviceWrapper&>(*physical_).graphicsFamily_ = i;
-            ++found;
+            found |= 1;
+        }
+
+        if (queueFamilies[i].queueFlags & VK_QUEUE_TRANSFER_BIT)
+        {
+            static_cast<PhysicalDeviceWrapper&>(*physical_).transferFamily_ = i;
+            found |= 2;
         }
 
         VkBool32 presentSupport = false;
@@ -104,49 +112,30 @@ Device::Device(VkPhysicalDevice physical,
         if (presentSupport)
         {
             static_cast<PhysicalDeviceWrapper&>(*physical_).presentFamily_ = i;
-            ++found;
+            found |= 4;
         }
 
-        if (found >= 2)
+        if (found == 0x07)
         {
             break;
         }
     }
 }
 
-Device::~Device() {
+Device::~Device() {}
+
+uint32_t Device::getFamilyQueue(FamilyQueue family) const
+{
+    switch (family)
+    {
+    case FamilyQueue::Graphics:
+        return physical_->graphicsFamily();
+    case FamilyQueue::Present:
+        return physical_->presentFamily();
+    case FamilyQueue::Transfer:
+        return physical_->transferFamily();
+    }
 }
-
-uint32_t Device::graphicsFamilyQueue() const { return physical_->graphicsFamily(); }
-
-uint32_t Device::presentFamilyQueue() const { return physical_->presentFamily(); }
-// uint32_t Device::graphicsFamilyQueue() const
-//{
-
-//    int i = 0;
-//    for (const auto& queueFamily : queueFamilies)
-//    {
-//        if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT)
-//        {
-//            indices.graphicsFamily = i;
-//        }
-
-//        VkBool32 presentSupport = false;
-//        vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &presentSupport);
-
-//        if (presentSupport)
-//        {
-//            indices.presentFamily = i;
-//        }
-
-//        if (indices.isComplete())
-//        {
-//            break;
-//        }
-
-//        i++;
-//    }
-//}
 
 uint32_t Device::memoryType(uint32_t typeFilter, VkMemoryPropertyFlags props) const
 {
