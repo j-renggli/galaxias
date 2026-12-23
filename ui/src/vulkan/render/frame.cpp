@@ -36,7 +36,7 @@ VkDescriptorBufferInfo Frame::cameraBI() const
 void Frame::startRecording(int width, int height)
 {
     camera_->setProjection(width, height);
-    static float rot = 0.f;
+    static float rot = 1e-3f;
     camera_->setRot(rot);
     rot += 1e-3f;
     camera_->update();

@@ -407,6 +407,13 @@ void Renderer::startNextFrame()
             current.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, it->second.pipeline->raw());
 
         VkDescriptorBufferInfo camUbi = current.cameraBI();
+        static size_t k = 0;
+        constexpr float rot = 0.06f;
+        constexpr float rad = 1.2f;
+        static math::Mat4<float> rota{{1.f, 0.f, 0.f, 0.f},
+                                      {0.f, (float)cos(rot), -(float)sin(rot), 0.f},
+                                      {0.f, (float)sin(rot), (float)cos(rot), 0.f},
+                                      {0.f, 0.f, 0.f, 1.f}};
 
         for (const auto& [vertices, indices] : indexedVertexBuffers_)
         {
@@ -419,8 +426,15 @@ void Renderer::startNextFrame()
 
             std::vector<VkDescriptorSet> sets;
 
-            for (const auto& uniform : current.uniforms())
+            for (auto& uniform : current.uniforms())
             {
+                auto modu = dynamic_pointer_cast<ModelUniform>(uniform);
+                auto& modmod = modu->model();
+                size_t nbRot = std::min(k++, frameData_.size());
+                for (size_t i = 0; i < nbRot; ++i)
+                {
+                    modmod = rota * modmod;
+                }
                 uniform->update();
                 VkDescriptorBufferInfo ubi{.buffer = uniform->buffer(), .offset = 0, .range = uniform->size()};
 

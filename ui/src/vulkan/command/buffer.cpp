@@ -34,8 +34,6 @@ struct Sync
     Fence fence;
 };
 
-int i = 0;
-
 } // namespace
 
 CommandBufferNew::CommandBufferNew(const Device& device, const Queue& queue, VkCommandBuffer raw)
@@ -68,8 +66,6 @@ void CommandBufferNew::startRecording(const ISwapChain& swapChain)
     constexpr size_t numClearColors{3};
     VkClearValue clearValues[numClearColors];
     VkClearColorValue clearColor = {{0.0f, 0.0f, 0.0f, 1.0f}};
-    clearColor.float32[i] = 0.02f;
-    i = (i + 1) % 3;
     VkClearDepthStencilValue clearDS = {1.0f, 0};
     clearValues[0].color = clearColor;
     clearValues[1].depthStencil = clearDS;

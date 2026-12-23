@@ -27,6 +27,10 @@ ModelUniform::ModelUniform(const Device& device)
     : UniformBuffer(device, sizeof(float) * 16 * 1)
     , model_{math::Mat4<float>::Identity()}
 {
+    model_(0, 0) = 0.6f;
+    model_(1, 1) = 0.7f;
+    model_(2, 2) = 0.5f;
+    model_(1, 3) = 1.5f;
 }
 
 const void* ModelUniform::cpuData() const { return model_.data(); }

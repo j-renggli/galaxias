@@ -46,6 +46,8 @@ class ModelUniform : public UniformBuffer
 public:
     ModelUniform(const Device& device);
 
+    math::Mat4<float>& model() { return model_; }
+
 private:
     const void* cpuData() const override;
 
