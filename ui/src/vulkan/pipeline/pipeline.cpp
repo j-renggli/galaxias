@@ -24,8 +24,6 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
     const auto& fn = device_.functions();
     VkDevice logical = device_.logical();
 
-
-
     // Pipeline params
     VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
     vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;

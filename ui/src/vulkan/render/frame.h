@@ -32,7 +32,7 @@ public:
 
     VkCommandBuffer commandBuffer() const { return cmdBuffer_->raw(); }
 
-    void addUniform();
+    void addUniform(float y);
 
     std::vector<std::shared_ptr<ModelUniform>> uniforms() const { return uniforms_; }
 

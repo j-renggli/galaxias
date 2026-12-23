@@ -26,7 +26,11 @@ Frame::~Frame() = default;
 
 void Frame::setSwapChain(std::shared_ptr<ISwapChain>&& swapChain) { swapChain_ = std::move(swapChain); }
 
-void Frame::addUniform() { uniforms_.push_back(std::make_unique<ModelUniform>(device_)); }
+void Frame::addUniform(float y)
+{
+    uniforms_.push_back(std::make_unique<ModelUniform>(device_));
+    uniforms_.back()->model()(1, 3) = y;
+}
 
 VkDescriptorBufferInfo Frame::cameraBI() const
 {
@@ -56,7 +60,7 @@ void Frame::stopRecording()
     cmdBuffer_->stopRecording(queue_->raw(), renderFence_.raw(), waitFor, signalTo);
 
     // Trick to slow down changes
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    // std::this_thread::sleep_for(std::chrono::milliseconds(100));
 }
 
 } // namespace galaxias

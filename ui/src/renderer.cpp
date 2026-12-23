@@ -350,7 +350,8 @@ void Renderer::createUniforms()
 {
     for (auto& frameData : frameData_)
     {
-        frameData->addUniform();
+        frameData->addUniform(1.5);
+        frameData->addUniform(-0.5);
     }
 }
 
@@ -414,6 +415,7 @@ void Renderer::startNextFrame()
                                       {0.f, (float)cos(rot), -(float)sin(rot), 0.f},
                                       {0.f, (float)sin(rot), (float)cos(rot), 0.f},
                                       {0.f, 0.f, 0.f, 1.f}};
+        const size_t nbRot = std::min(k++, frameData_.size());
 
         for (const auto& [vertices, indices] : indexedVertexBuffers_)
         {
@@ -424,13 +426,10 @@ void Renderer::startNextFrame()
 
             indices->bind(*physical_, commandBuffer);
 
-            std::vector<VkDescriptorSet> sets;
-
             for (auto& uniform : current.uniforms())
             {
                 auto modu = dynamic_pointer_cast<ModelUniform>(uniform);
                 auto& modmod = modu->model();
-                size_t nbRot = std::min(k++, frameData_.size());
                 for (size_t i = 0; i < nbRot; ++i)
                 {
                     modmod = rota * modmod;
@@ -444,7 +443,6 @@ void Renderer::startNextFrame()
 
                 auto desc = descriptorPool_->createSet(*it->second.descriptorSetLayout);
                 current.descriptors.push_back(desc);
-                sets.push_back(desc->set());
                 for (size_t iUnif = 0; iUnif < nbBindings; ++iUnif)
                 {
                     writeSet[iUnif] = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
@@ -460,13 +458,13 @@ void Renderer::startNextFrame()
                 }
 
                 physical_->functions().vkUpdateDescriptorSets(device_, writeSet.size(), writeSet.data(), 0, nullptr);
-
+                VkDescriptorSet descSet = desc->set();
                 deviceFn_->vkCmdBindDescriptorSets(commandBuffer,
                                                    VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                                   it->second.descriptorSetLayout->rawPipeline(),
-                                                   0,
-                                                   sets.size(),
-                                                   sets.data(),
+                                                   it->second.descriptorSetLayout->rawPipeline(), // pipelineBindPoint
+                                                   0,                                             // layout
+                                                   1,                                             // firstSet
+                                                   &descSet,                                      // descriptorSetCount
                                                    0,
                                                    nullptr);
 

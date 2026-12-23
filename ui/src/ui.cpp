@@ -63,6 +63,8 @@ int UI::run()
 {
     QGuiApplication app(argc_, argv_);
 
+    QLoggingCategory::setFilterRules("qt.vulkan=true");
+
     QVulkanInstance inst;
     //    inst.setExtensions({"VK_KHR_surface"});
     // Add validation layer to get debug information

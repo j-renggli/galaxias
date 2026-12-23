@@ -23,8 +23,6 @@ DescriptorSet::DescriptorSet(const Device& device, VkDescriptorPool pool, VkDesc
     }
 }
 
-DescriptorSet::~DescriptorSet()
-{
-}
+DescriptorSet::~DescriptorSet() {}
 
 } // namespace galaxias
