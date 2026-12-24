@@ -1,25 +1,58 @@
 #include "pipeline.h"
 
-#include "../buffer/shader.h"
 #include "../device.h"
+#include "../pipeline/shader.h"
 #include "../render/swap_chain.h"
+#include "descriptor_set_layout.h"
 #include "pipeline_layout.h"
+#include <core/files.h>
+#include <ui/shader_info.h>
 
 namespace galaxias
 {
 
-Pipeline::Pipeline(const Device& device)
+GraphicsPipeline::GraphicsPipeline(const Device& device,
+                                   std::shared_ptr<Shader>&& shader,
+                                   const std::shared_ptr<DescriptorSetLayout>& descriptorSetLayout)
     : device_{device}
+    , descriptorSetLayout_{descriptorSetLayout}
+    , shader_{std::move(shader)}
 {
 }
 
-GraphicsPipeline::GraphicsPipeline(const Device& device,
-                                   const Shader& shader,
-                                   const ISwapChain& swapChain,
-                                   const VkVertexInputBindingDescription& bindingDescription,
-                                   const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions,
-                                   VkPipelineLayout pipelineLayout)
-    : Pipeline{device}
+GraphicsPipeline::~GraphicsPipeline()
+{
+    const auto& fn = device_.functions();
+    VkDevice logical = device_.logical();
+
+    fn.vkDestroyPipeline(logical, pipeline_, nullptr);
+}
+
+std::vector<GraphicsPipeline> GraphicsPipeline::create(const Device& device, const std::vector<ShaderInfo>& shaders)
+{
+    std::vector<GraphicsPipeline> pipelines;
+    pipelines.reserve(shaders.size());
+    for (const auto& shaderInfo : shaders)
+    {
+        auto dsl = DescriptorSetLayout::get(device, shaderInfo.bindings);
+        auto shader = std::make_shared<Shader>(device);
+        const auto folder = std::filesystem::path{"shaders"};
+        // TODO: Check inputs !
+        shader->addShader(
+            FilesManager::loadFile(folder / shaderInfo.vertex), VK_SHADER_STAGE_VERTEX_BIT, shaderInfo.vertexMain);
+        shader->addShader(FilesManager::loadFile(folder / shaderInfo.fragment),
+                          VK_SHADER_STAGE_FRAGMENT_BIT,
+                          shaderInfo.fragmentMain);
+
+        pipelines.emplace_back(device, std::move(shader), dsl);
+    }
+
+    return pipelines;
+}
+
+void GraphicsPipeline::initialise(const ISwapChain& swapChain,
+                                  const VkVertexInputBindingDescription& bindingDescription,
+                                  const std::vector<VkVertexInputAttributeDescription>& attributeDescriptions)
 {
     const auto& fn = device_.functions();
     VkDevice logical = device_.logical();
@@ -46,10 +79,11 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
     rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     rasterizer.depthClampEnable = VK_FALSE;
     rasterizer.rasterizerDiscardEnable = VK_FALSE;
-    rasterizer.polygonMode = VK_POLYGON_MODE_FILL; // VK_POLYGON_MODE_FILL  VK_POLYGON_MODE_LINE
+    // VK_POLYGON_MODE_FILL  VK_POLYGON_MODE_LINE
+    rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
     rasterizer.lineWidth = 1.0f;
     rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
-    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; // VK_FRONT_FACE_COUNTER_CLOCKWISE; // VK_FRONT_FACE_CLOCKWISE;
+    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
     rasterizer.depthBiasEnable = VK_FALSE;
     // Pipeline depth state
     VkPipelineDepthStencilStateCreateInfo depthStencil = {};
@@ -88,8 +122,8 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
 
     VkGraphicsPipelineCreateInfo pipelineInfo{};
     pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-    pipelineInfo.stageCount = shader.stages().size();
-    pipelineInfo.pStages = shader.stages().data();
+    pipelineInfo.stageCount = shader_->stages().size();
+    pipelineInfo.pStages = shader_->stages().data();
     pipelineInfo.pVertexInputState = &vertexInputInfo;
     pipelineInfo.pInputAssemblyState = &inputAssembly;
     pipelineInfo.pViewportState = &viewportState;
@@ -97,7 +131,7 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
     pipelineInfo.pMultisampleState = &multisampling;
     pipelineInfo.pColorBlendState = &colorBlending;
     pipelineInfo.pDynamicState = &dynamicState;
-    pipelineInfo.layout = pipelineLayout;
+    pipelineInfo.layout = descriptorSetLayout_->rawPipeline();
     pipelineInfo.renderPass = swapChain.renderPass();
     pipelineInfo.subpass = 0;
     pipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
@@ -107,14 +141,6 @@ GraphicsPipeline::GraphicsPipeline(const Device& device,
     {
         throw std::runtime_error("failed to create graphics pipeline!");
     }
-}
-
-GraphicsPipeline::~GraphicsPipeline()
-{
-    const auto& fn = device_.functions();
-    VkDevice logical = device_.logical();
-
-    fn.vkDestroyPipeline(logical, pipeline_, nullptr);
 }
 
 } // namespace galaxias

@@ -2,6 +2,8 @@
 
 #include <QVulkanWindowRenderer>
 
+#include <ui/shader_info.h>
+
 #include <condition_variable>
 
 namespace galaxias
@@ -10,25 +12,19 @@ namespace galaxias
 class CommandPool;
 class DataTransferCommand;
 class DescriptorPool;
-class DescriptorSet;
-class DescriptorSetLayout;
 class Device;
 class Frame;
+class GraphicsPipeline;
 class IndexBuffer;
 class IIndexedVertices;
-class ISwapChain;
-class ModelUniform;
-class Pipeline;
 class Queue;
-class RenderItems;
-class Shader;
-class UniformBuffer;
+class ShaderMap;
 class VertexBuffer;
 
 class Renderer : public QVulkanWindowRenderer
 {
 public:
-    Renderer(QVulkanWindow* window);
+    Renderer(QVulkanWindow* window, std::vector<ShaderInfo>&& shaders);
     ~Renderer();
 
     void initResources() override;
@@ -56,17 +52,11 @@ private:
         VkDeviceSize uniformAllocSize;
     };
 
-    //    void createBuffer(BufferInfo& info);
-    void setupDescriptor();
-    // void createPipelineCache();
-    // void createPipelineLayout();
-
-    std::shared_ptr<Shader> createShader();
-
 private:
     QVulkanWindow* window_;
     VkDevice device_;
     QVulkanDeviceFunctions* deviceFn_;
+    std::vector<ShaderInfo> shaders_;
 
     std::unique_ptr<Device> physical_;
     std::unique_ptr<Queue> transferQueue_;
@@ -85,13 +75,7 @@ private:
     FrameVector::iterator nextFrame_;
 
     std::unique_ptr<DescriptorPool> descriptorPool_;
-    struct ShaderStuff
-    {
-        std::shared_ptr<DescriptorSetLayout> descriptorSetLayout;
-        std::shared_ptr<Shader> shader;
-        std::shared_ptr<Pipeline> pipeline;
-    };
-    std::map<size_t, ShaderStuff> descriptorSetLayouts_;
+    std::vector<GraphicsPipeline> pipelines_;
 
     //    float m_green = 0.f;
     float m_rotation = 0.2f;
@@ -114,11 +98,14 @@ public:
 
     void closeEvent(QCloseEvent*) override;
 
+    void setShaders(std::vector<ShaderInfo>&& shaders);
+
     void addObject(const IIndexedVertices& indexedVertices);
 
     bool waitUntilRunning();
 
 private:
+    std::vector<ShaderInfo> initShaders_; // Shader data, at initialisation only !
     Renderer* renderer_;
 };
 

@@ -21,12 +21,7 @@ class Shader
 {
 public:
     Shader(const Device& device);
-    //    Shader(const Shader&) = delete;
-    //    Shader(Shader&&) noexcept = default;
     ~Shader();
-
-    //    Shader& operator=(const Shader&) = delete;
-    //    Shader& operator=(Shader&&) noexcept = delete;
 
     using ShaderData = View1DArray<uint32_t>;
 

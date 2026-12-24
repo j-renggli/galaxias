@@ -6,6 +6,7 @@ set(library_src
     include/${library_name}/indexed_vertices.h
     include/${library_name}/linalg.h
     include/${library_name}/moveable.h
+    include/${library_name}/shader_info.h
     include/${library_name}/ui.h
 
     src/ui.cpp
@@ -23,10 +24,6 @@ set(lib_buffer_src
     src/vulkan/buffer/buffer.h
     src/vulkan/buffer/index.cpp
     src/vulkan/buffer/index.h
-    src/vulkan/buffer/shader.cpp
-    src/vulkan/buffer/shader.h
-    src/vulkan/buffer/shader_module.cpp
-    src/vulkan/buffer/shader_module.h
     src/vulkan/buffer/staging.cpp
     src/vulkan/buffer/staging.h
     src/vulkan/buffer/uniform.cpp
@@ -53,6 +50,10 @@ set(lib_pipeline_src
     src/vulkan/pipeline/pipeline.h
     src/vulkan/pipeline/render_item.cpp
     src/vulkan/pipeline/render_item.h
+    src/vulkan/pipeline/shader.cpp
+    src/vulkan/pipeline/shader.h
+    src/vulkan/pipeline/shader_module.cpp
+    src/vulkan/pipeline/shader_module.h
 )
 
 set(vulkan_library_src

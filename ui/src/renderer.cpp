@@ -1,8 +1,6 @@
 #include "renderer.h"
 
 #include "vulkan/buffer/index.h"
-#include "vulkan/buffer/shader.h"
-#include "vulkan/buffer/shader_module.h"
 #include "vulkan/buffer/uniform.h"
 #include "vulkan/buffer/vertex.h"
 #include "vulkan/command/buffer.h"
@@ -57,7 +55,8 @@ private:
 
 QVulkanWindowRenderer* VulkanWindow::createRenderer()
 {
-    renderer_ = new Renderer(this);
+    renderer_ = new Renderer(this, std::move(initShaders_));
+    initShaders_.clear();
     return renderer_;
 }
 
@@ -66,6 +65,8 @@ void VulkanWindow::addObject(const IIndexedVertices& indexedVertices)
     renderer_->createIndexedVertexBuffer(indexedVertices);
     renderer_->createUniforms();
 }
+
+void VulkanWindow::setShaders(std::vector<ShaderInfo>&& shaders) { initShaders_ = std::move(shaders); }
 
 bool VulkanWindow::waitUntilRunning()
 {
@@ -96,11 +97,11 @@ Renderer::BufferInfo::BufferInfo(VkDeviceSize vertexSize, VkDeviceSize uniformSi
 
 ////////////////////////////////////////////////////////////////
 
-Renderer::Renderer(QVulkanWindow* window)
+Renderer::Renderer(QVulkanWindow* window, std::vector<ShaderInfo>&& shaders)
     : window_{window}
+    , shaders_{std::move(shaders)}
     , deviceMemory_{nullptr}
     , buffer_{nullptr}
-// , pipelineCache_{nullptr}, pipelineLayout_{nullptr} //, pipeline_{nullptr}
 {
     const QList<int> counts = window->supportedSampleCounts();
     qDebug() << "Supported sample counts:" << counts;
@@ -243,11 +244,6 @@ void Renderer::initResources()
                                          window_->vulkanInstance()->surfaceForWindow(window_),
                                          window_->physicalDeviceProperties()->limits.minUniformBufferOffsetAlignment);
 
-    //    isDeviceSuitable(*physical_); //, window_->physicalDevice());
-
-    // createPipelineCache();
-    // createPipelineLayout();
-
     transferQueue_ = std::make_unique<TransferQueue>(*physical_);
 
     descriptorPool_ = std::make_unique<DescriptorPool>(*physical_, 128);
@@ -263,7 +259,8 @@ void Renderer::initResources()
 
     currentFrame_ = frameData_.begin();
     nextFrame_ = currentFrame_ + 1;
-    setupDescriptor();
+
+    pipelines_ = GraphicsPipeline::create(*physical_, shaders_);
 }
 
 void Renderer::initSwapChainResources()
@@ -279,13 +276,13 @@ void Renderer::initSwapChainResources()
             VkExtent2D{(uint32_t)window_->swapChainImageSize().width(),
                        (uint32_t)window_->swapChainImageSize().height()}));
 
-        for (auto& [_, stuff] : descriptorSetLayouts_)
+        for (auto& pipeline : pipelines_)
         {
             // std::cout << "New dsl" << std::endl;
             VkVertexInputBindingDescription bindingDescription{
                 .binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX};
 
-            std::array<VkVertexInputAttributeDescription, 2> attributeDescriptions{
+            std::vector<VkVertexInputAttributeDescription> attributeDescriptions{
                 VkVertexInputAttributeDescription{
                     .location = 0, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(Vertex, pos)},
                 VkVertexInputAttributeDescription{.location = 1,
@@ -293,13 +290,7 @@ void Renderer::initSwapChainResources()
                                                   .format = VK_FORMAT_R32G32B32_SFLOAT,
                                                   .offset = offsetof(Vertex, col)}};
 
-            stuff.pipeline = std::make_shared<GraphicsPipeline>(*physical_,
-                                                                *stuff.shader,
-                                                                frameData->swapChain(),
-                                                                bindingDescription,
-                                                                attributeDescriptions,
-                                                                // stuff.descriptorSetLayout->createPipelineLayout());
-                                                                stuff.descriptorSetLayout->rawPipeline());
+            pipeline.initialise(frameData->swapChain(), bindingDescription, attributeDescriptions);
         }
     }
 
@@ -309,23 +300,6 @@ void Renderer::initSwapChainResources()
         currentState_ = State::Running;
     }
     stateCV_.notify_all();
-}
-
-void Renderer::setupDescriptor()
-{
-    auto setLayout = std::make_shared<DescriptorSetLayout>(*physical_, 2);
-    auto& stuff = descriptorSetLayouts_[2];
-    stuff.descriptorSetLayout = setLayout;
-    stuff.shader = createShader();
-}
-
-std::shared_ptr<Shader> Renderer::createShader(/*const DescriptorSetLayout& layout*/)
-{
-    auto shader = std::make_shared<Shader>(*physical_);
-    const auto folder = std::filesystem::path{"shaders"};
-    shader->addShader(FilesManager::loadFile(folder / "simple_vert.spv"), VK_SHADER_STAGE_VERTEX_BIT, "main");
-    shader->addShader(FilesManager::loadFile(folder / "simple_frag.spv"), VK_SHADER_STAGE_FRAGMENT_BIT, "main");
-    return shader;
 }
 
 void Renderer::createIndexedVertexBuffer(const IIndexedVertices& indexedVertices)
@@ -372,7 +346,7 @@ void Renderer::releaseResources()
 
     commandPool_ = nullptr;
 
-    descriptorSetLayouts_.clear();
+    DescriptorSetLayout::clear();
     descriptorPool_ = nullptr;
     frameData_.clear();
     currentFrame_ = frameData_.end();
@@ -402,75 +376,77 @@ void Renderer::startNextFrame()
         current.descriptors.clear();
 
         // All buffers using the same shader from this pipeline are drawn now.
-        auto it = descriptorSetLayouts_.begin();
-
-        deviceFn_->vkCmdBindPipeline(
-            current.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, it->second.pipeline->raw());
-
-        VkDescriptorBufferInfo camUbi = current.cameraBI();
-        static size_t k = 0;
-        constexpr float rot = 0.06f;
-        constexpr float rad = 1.2f;
-        static math::Mat4<float> rota{{1.f, 0.f, 0.f, 0.f},
-                                      {0.f, (float)cos(rot), -(float)sin(rot), 0.f},
-                                      {0.f, (float)sin(rot), (float)cos(rot), 0.f},
-                                      {0.f, 0.f, 0.f, 1.f}};
-        const size_t nbRot = std::min(k++, frameData_.size());
-
-        for (const auto& [vertices, indices] : indexedVertexBuffers_)
+        for (auto& pipeline : pipelines_)
         {
-            VkBuffer vertexBuffers[] = {vertices->buffer()};
-            VkDeviceSize offsets[] = {0};
-            auto commandBuffer = current.commandBuffer(); // TODO: Use transfer buffer for uploads before the rest !
-            deviceFn_->vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
+            deviceFn_->vkCmdBindPipeline(current.commandBuffer(), VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.raw());
 
-            indices->bind(*physical_, commandBuffer);
+            VkDescriptorBufferInfo camUbi = current.cameraBI();
+            static size_t k = 0;
+            constexpr float rot = 0.06f;
+            static math::Mat4<float> rota{{1.f, 0.f, 0.f, 0.f},
+                                          {0.f, (float)cos(rot), -(float)sin(rot), 0.f},
+                                          {0.f, (float)sin(rot), (float)cos(rot), 0.f},
+                                          {0.f, 0.f, 0.f, 1.f}};
+            const size_t nbRot = std::min(k++, frameData_.size());
 
-            for (auto& uniform : current.uniforms())
+            for (const auto& [vertices, indices] : indexedVertexBuffers_)
             {
-                auto modu = dynamic_pointer_cast<ModelUniform>(uniform);
-                auto& modmod = modu->model();
-                for (size_t i = 0; i < nbRot; ++i)
+                VkBuffer vertexBuffers[] = {vertices->buffer()};
+                VkDeviceSize offsets[] = {0};
+                auto commandBuffer = current.commandBuffer(); // TODO: Use transfer buffer for uploads before the rest !
+                deviceFn_->vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
+
+                indices->bind(*physical_, commandBuffer);
+
+                for (auto& uniform : current.uniforms())
                 {
-                    modmod = rota * modmod;
+                    auto modu = dynamic_pointer_cast<ModelUniform>(uniform);
+                    auto& modmod = modu->model();
+                    for (size_t i = 0; i < nbRot; ++i)
+                    {
+                        modmod = rota * modmod;
+                    }
+                    uniform->update();
+                    VkDescriptorBufferInfo ubi{.buffer = uniform->buffer(), .offset = 0, .range = uniform->size()};
+
+                    constexpr size_t nbBindings = 2;
+                    std::array<VkDescriptorBufferInfo, nbBindings> bis = {{camUbi, ubi}};
+                    std::array<VkWriteDescriptorSet, nbBindings> writeSet;
+
+                    auto desc = descriptorPool_->createSet(pipeline.descriptorSetLayout());
+                    current.descriptors.push_back(desc);
+                    for (size_t iUnif = 0; iUnif < nbBindings; ++iUnif)
+                    {
+                        writeSet[iUnif] = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                                           .pNext = nullptr,
+                                           .dstSet = desc->set(),
+                                           .dstBinding = static_cast<uint32_t>(iUnif),
+                                           .dstArrayElement = 0,
+                                           .descriptorCount = 1,
+                                           .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                                           .pImageInfo = nullptr,
+                                           .pBufferInfo = &bis[iUnif],
+                                           .pTexelBufferView = nullptr};
+                    }
+
+                    physical_->functions().vkUpdateDescriptorSets(
+                        device_, writeSet.size(), writeSet.data(), 0, nullptr);
+                    VkDescriptorSet descSet = desc->set();
+                    deviceFn_->vkCmdBindDescriptorSets(
+                        commandBuffer,
+                        VK_PIPELINE_BIND_POINT_GRAPHICS,
+                        pipeline.descriptorSetLayout().rawPipeline(), // pipelineBindPoint
+                        0,                                            // layout
+                        1,                                            // firstSet
+                        &descSet,                                     // descriptorSetCount
+                        0,
+                        nullptr);
+
+                    deviceFn_->vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(indices->count()), 1, 0, 0, 0);
                 }
-                uniform->update();
-                VkDescriptorBufferInfo ubi{.buffer = uniform->buffer(), .offset = 0, .range = uniform->size()};
-
-                constexpr size_t nbBindings = 2;
-                std::array<VkDescriptorBufferInfo, nbBindings> bis = {{camUbi, ubi}};
-                std::array<VkWriteDescriptorSet, nbBindings> writeSet;
-
-                auto desc = descriptorPool_->createSet(*it->second.descriptorSetLayout);
-                current.descriptors.push_back(desc);
-                for (size_t iUnif = 0; iUnif < nbBindings; ++iUnif)
-                {
-                    writeSet[iUnif] = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                                       .pNext = nullptr,
-                                       .dstSet = desc->set(),
-                                       .dstBinding = static_cast<uint32_t>(iUnif),
-                                       .dstArrayElement = 0,
-                                       .descriptorCount = 1,
-                                       .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                                       .pImageInfo = nullptr,
-                                       .pBufferInfo = &bis[iUnif],
-                                       .pTexelBufferView = nullptr};
-                }
-
-                physical_->functions().vkUpdateDescriptorSets(device_, writeSet.size(), writeSet.data(), 0, nullptr);
-                VkDescriptorSet descSet = desc->set();
-                deviceFn_->vkCmdBindDescriptorSets(commandBuffer,
-                                                   VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                                   it->second.descriptorSetLayout->rawPipeline(), // pipelineBindPoint
-                                                   0,                                             // layout
-                                                   1,                                             // firstSet
-                                                   &descSet,                                      // descriptorSetCount
-                                                   0,
-                                                   nullptr);
-
-                deviceFn_->vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(indices->count()), 1, 0, 0, 0);
             }
         }
+
         current.stopRecording();
 
         currentFrame_ = nextFrame_;

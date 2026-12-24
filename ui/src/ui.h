@@ -17,7 +17,7 @@ public:
 
     void addObject(std::unique_ptr<IMoveable>&& moveable) override;
 
-    int run() override;
+    int run(std::vector<ShaderInfo>&& shaders) override;
 
     bool waitUntilRunning() override;
     void requestStop() override;

@@ -26,8 +26,6 @@ public:
     const VkPipelineShaderStageCreateInfo* stages() const { return stages_.data(); }
     size_t size() { return stages_.size(); }
 
-    //    const VkVertexInputAttributeDescription*
-
 private:
     const IFunctions& fn_;
     VkDevice device_;

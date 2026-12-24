@@ -59,7 +59,7 @@ bool UI::waitUntilRunning()
 
 void UI::requestStop() { window_->close(); }
 
-int UI::run()
+int UI::run(std::vector<ShaderInfo>&& shaders)
 {
     QGuiApplication app(argc_, argv_);
 
@@ -87,12 +87,7 @@ int UI::run()
     }
     std::cout << "Window created" << std::endl;
     window_->setVulkanInstance(&inst);
-    //    auto devices = w.availablePhysicalDevices();
-    //    for (const auto& dev : devices)
-    //    {
-    //        std::cout << dev.deviceType << std::endl;
-    //    }
-
+    window_->setShaders(std::move(shaders));
     window_->resize(1024, 768);
     try
     {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #ifndef VK_NO_PROTOTYPES
 #define VK_NO_PROTOTYPES 1
@@ -10,35 +11,35 @@
 namespace galaxias
 {
 
+class DescriptorSetLayout;
 class Device;
-class IFunctions;
 class ISwapChain;
 class Shader;
+class ShaderInfo;
 
-class Pipeline
-{
-public:
-    Pipeline(const Device& device);
-    virtual ~Pipeline() {}
-
-    VkPipeline& raw() { return pipeline_; }
-
-protected:
-    const Device& device_;
-    VkPipeline pipeline_;
-};
-
-class GraphicsPipeline : public Pipeline
+class GraphicsPipeline
 {
 public:
     GraphicsPipeline(const Device& device,
-                     const Shader& shader,
-                     const ISwapChain& swapChain,
-                     const VkVertexInputBindingDescription& bindingDescription,
-                     const std::array<VkVertexInputAttributeDescription, 2>& attributeDescriptions,
-                     VkPipelineLayout pipelineLayout);
+                     std::shared_ptr<Shader>&& shader,
+                     const std::shared_ptr<DescriptorSetLayout>& descriptorSetLayout);
     ~GraphicsPipeline();
 
+    static std::vector<GraphicsPipeline> create(const Device& device, const std::vector<ShaderInfo>& shaders);
+
+    void initialise(const ISwapChain& swapChain,
+                    const VkVertexInputBindingDescription& bindingDescription,
+                    const std::vector<VkVertexInputAttributeDescription>& attributeDescriptions);
+
+    const DescriptorSetLayout& descriptorSetLayout() const { return *descriptorSetLayout_; }
+    VkPipeline& raw() { return pipeline_; }
+
+private:
+    const Device& device_;
+
+    std::shared_ptr<DescriptorSetLayout> descriptorSetLayout_;
+    std::shared_ptr<Shader> shader_;
+    VkPipeline pipeline_;
 };
 
 } // namespace galaxias
