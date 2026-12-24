@@ -342,6 +342,8 @@ void Renderer::releaseSwapChainResources()
 void Renderer::releaseResources()
 {
     std::cout << "releaseResources" << std::endl;
+    pipelines_.clear();
+
     indexedVertexBuffers_.clear();
 
     commandPool_ = nullptr;
